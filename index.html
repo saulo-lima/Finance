@@ -98,12 +98,13 @@ async function load(){
 }
 async function saveCfg(){ await db.from('settings').upsert({user_id:S.uid,data:S.cfg}); applyTheme(); }
 function applyTheme(){ const r=document.documentElement; r.style.setProperty('--acc',S.cfg.accent); S.cfg.theme==='auto'?r.removeAttribute('data-t'):r.dataset.t=S.cfg.theme; }
-const months = () => [...new Set([S.month, ...S.tx.map(t=>t.date.slice(0,7))])].sort().reverse();
+const ml = () => S.month==='all'?'todo o período':mlabel(S.month);
+const months = () => [...new Set([...(S.month==='all'?[]:[S.month]), ...S.tx.map(t=>t.date.slice(0,7))])].sort().reverse();
 
 /* ---------- cálculos ---------- */
 function calc(){
   const total = K('in')-K('out')+K('yield'), coff = K('save')+K('yield');
-  const m = S.month, inM=K('in',t=>t.date.startsWith(m)), outM=K('out',t=>t.date.startsWith(m)&&!t.asset), yM=K('yield',t=>t.date.startsWith(m));
+  const m = S.month==='all'?'':S.month, inM=K('in',t=>t.date.startsWith(m)), outM=K('out',t=>t.date.startsWith(m)&&!t.asset), yM=K('yield',t=>t.date.startsWith(m));
   const ms=[...new Set(S.tx.map(t=>t.date.slice(0,7)))].sort();
   const series=ms.map(k=>({k, in:K('in',t=>t.date.startsWith(k)), out:K('out',t=>t.date.startsWith(k)&&!t.asset),
     bal:sum(t=>t.kind!=='save'&&t.date.slice(0,7)<=k&&(t.kind==='in'||t.kind==='yield'||t.kind==='out')? (t.kind==='out'?-t.amount:+t.amount):0)}));
@@ -117,8 +118,8 @@ function insights(c){
     out.push(left<=0?['Meta de '+brl(S.cfg.goal)+' atingida. Que tal definir uma nova?']:
       net>0?['No ritmo dos últimos meses (+'+brl(net)+'/mês), você chega na meta em cerca de '+Math.ceil(left/net)+' meses.']
            :['Nos últimos meses sobrou pouco ou nada por mês. Reduzir gastos pequenos ajuda a retomar o caminho da meta.','w']); }
-  const prev=new Date(+S.month.slice(0,4),+S.month.slice(5)-2,1).toISOString().slice(0,7), prevOut=K('out',t=>t.date.startsWith(prev)&&!t.asset);
-  if(prevOut>0&&c.outM>0){ const p=Math.round((c.outM/prevOut-1)*100);
+  const prev=S.month==='all'?'':new Date(+S.month.slice(0,4),+S.month.slice(5)-2,1).toISOString().slice(0,7), prevOut=K('out',t=>t.date.startsWith(prev)&&!t.asset);
+  if(S.month!=='all'&&prevOut>0&&c.outM>0){ const p=Math.round((c.outM/prevOut-1)*100);
     out.push([p>10?'Você gastou '+p+'% a mais que no mês anterior.':p<-10?'Você gastou '+Math.abs(p)+'% a menos que no mês anterior. Bom sinal.':'Seus gastos estão parecidos com os do mês anterior.',p>10?'w':'']); }
   const top=Object.entries(c.cats).sort((a,b)=>b[1]-a[1])[0];
   if(top) out.push([top[0]+' é onde mais saiu dinheiro no mês ('+Math.round(top[1]/c.outM*100)+'%).']);
@@ -141,7 +142,7 @@ function chart(series){
 /* ---------- telas ---------- */
 const tabs=[['home','🏠','Painel'],['list','🧾','Lançar'],['chat','💬','Chat'],['coff','🐷','Cofrinho'],['yld','📈','Rende'],['mon','📅','Mensal'],['cfg','⚙️','Ajustes']];
 function shell(body){
-  const ms=months().map(m=>`<option value="${m}" ${m===S.month?'selected':''}>${mlabel(m,1)}</option>`).join('');
+  const ms=`<option value="all" ${S.month==='all'?'selected':''}>Todo o período</option>`+months().map(m=>`<option value="${m}" ${m===S.month?'selected':''}>${mlabel(m,1)}</option>`).join('');
   app.innerHTML=`<div class="wrap"><header><h1>Meu Financeiro</h1>${S.view==='home'||S.view==='list'?`<select id="mon" style="width:auto">${ms}</select>`:'<span></span>'}</header>
   <nav>${tabs.map(([v,i,l])=>`<button data-v="${v}" class="${S.view===v?'on':''}"><span>${i}</span>${l}</button>`).join('')}</nav>
   ${S.msg?`<div class="tip w">${esc(S.msg)}</div>`:''}${body}</div>${S.view==='chat'?'':'<button class="fab pri" data-add aria-label="Novo lançamento">+</button>'}`;
@@ -153,8 +154,8 @@ function home(){
   shell(`<div class="grid">
   <div class="card hero"><div class="mut">Reserva para gastar</div><div class="big">${brl(c.free)}</div><div class="mut" style="margin-top:8px">Saldo total ${brl(c.total)}, dos quais ${brl(c.coff)} estão no cofrinho</div></div>
   <div class="grid g3">
-   <div class="card kpi"><span class="mut sm">Entrou em ${mlabel(S.month)}</span><b class="pos">${brl(c.inM)}</b></div>
-   <div class="card kpi"><span class="mut sm">Saiu em ${mlabel(S.month)}</span><b class="neg">${brl(c.outM)}</b></div>
+   <div class="card kpi"><span class="mut sm">Entrou em ${ml()}</span><b class="pos">${brl(c.inM)}</b></div>
+   <div class="card kpi"><span class="mut sm">Saiu em ${ml()}</span><b class="neg">${brl(c.outM)}</b></div>
    <div class="card kpi"><span class="mut sm">Rendeu</span><b>${brl(c.yM)}</b></div>
    <div class="card kpi"><span class="mut sm">Patrimônio (bens)</span><b>${brl(c.asset)}</b></div></div>
   <div class="card"><h2>Divisão do dinheiro</h2>${pie([['Para gastar',Math.max(c.free,0)],['Cofrinho',Math.max(c.coff,0)]])}</div>
@@ -168,8 +169,8 @@ function rows(list){
   return list.map(t=>`<div class="row" data-edit="${t.id}" style="cursor:pointer"><span>${ico[t.kind]}</span><div class="t"><div>${esc(t.description||t.category)}</div><div class="mut sm">${dlabel(t.date)} · ${esc(t.category||'')}${t.asset?' · bem':''}</div></div><b class="${t.kind==='out'?'neg':'pos'}">${t.kind==='out'?'-':''}${brl(+t.amount)}</b></div>`).join('')||'<p class="mut">Nada por aqui ainda.</p>';
 }
 function list(){
-  const f=S.filter||'all', l=S.tx.filter(t=>t.date.startsWith(S.month)&&t.kind!=='yield'&&(f==='all'||t.kind===f));
-  shell(`<div class="card"><div class="seg" style="margin-bottom:8px">${[['all','Tudo'],['in','Entradas'],['out','Saídas'],['save','Cofrinho']].map(([k,l])=>`<button data-f="${k}" class="${f===k?'on':''}">${l}</button>`).join('')}</div>${rows(l)}</div>`);
+  const f=S.filter||'all', l=S.tx.filter(t=>t.date.startsWith(S.month==='all'?'':S.month)&&t.kind!=='yield'&&(f==='all'||t.kind===f));
+  shell(`<div class="card"><div class="seg" style="margin-bottom:8px">${[['all','Tudo'],['in','Entradas'],['out','Saídas'],['save','Cofrinho']].map(([k,l])=>`<button data-f="${k}" class="${f===k?'on':''}">${l}</button>`).join('')}</div>${rows(l.slice(0,300))}</div>`);
 }
 function coff(){
   const c=calc(), sv=S.tx.filter(t=>t.kind==='save'), ys=S.tx.filter(t=>t.kind==='yield');
