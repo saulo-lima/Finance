@@ -12,9 +12,9 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
-:root{--bg:#eef3f1;--card:#fff;--ink:#0e2321;--mut:#5d7471;--line:#d9e4e1;--acc:#0b8f6a;--bad:#d9482b;--gold:#e6a21f;--r:18px;color-scheme:light}
-@media(prefers-color-scheme:dark){:root:not([data-t=light]){--bg:#0b1a19;--card:#122927;--ink:#e8f2ef;--mut:#8fa9a5;--line:#1f3a37;--bad:#ff7a5c;color-scheme:dark}}
-:root[data-t=dark]{--bg:#0b1a19;--card:#122927;--ink:#e8f2ef;--mut:#8fa9a5;--line:#1f3a37;--bad:#ff7a5c;color-scheme:dark}
+:root{--bg:#0b0d12;--card:#151922;--ink:#edf0f5;--mut:#929baa;--line:#272e39;--acc:#aeb7c5;--bad:#ff647c;--gold:#8b9cff;--r:18px;color-scheme:dark}
+:root[data-t=dark]{--bg:#0b0d12;--card:#151922;--ink:#edf0f5;--mut:#929baa;--line:#272e39;--acc:#aeb7c5;--bad:#ff647c;--gold:#8b9cff;color-scheme:dark}
+:root[data-t=light]{--bg:#eef3f1;--card:#fff;--ink:#0e2321;--mut:#5d7471;--line:#d9e4e1;--acc:#52606d;--bad:#d9482b;--gold:#6878d8;color-scheme:light}
 *{box-sizing:border-box}html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top) 0 calc(78px + env(safe-area-inset-bottom))}
 h1,h2,.big{font-family:"Bricolage Grotesque",system-ui,sans-serif;letter-spacing:-.02em;margin:0}
@@ -60,6 +60,51 @@ svg text{fill:var(--mut);font-size:10px}
 #tt{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:14px;z-index:20;display:none;max-width:92vw}
 #tt button{margin-left:8px;padding:3px 10px;color:var(--ink)}
 
+ .md-table-wrap{max-width:100%;overflow-x:auto;margin:8px 0}.md-table{border-collapse:collapse;width:100%;font-size:13px}.md-table th,.md-table td{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}.md-table th{background:color-mix(in srgb,var(--acc) 12%,var(--card));white-space:nowrap}.md-table p{margin:0}
+
+/* ---- visual polish: editorial dashboard, soft depth, clear interaction ---- */
+:root{--r:22px;--shadow:0 10px 30px rgba(12,35,30,.055);--shadow-hover:0 16px 38px rgba(12,35,30,.11)}
+body{background:radial-gradient(ellipse at 8% 0%,color-mix(in srgb,#ffffff 2%,var(--bg)) 0,transparent 38%),var(--bg);letter-spacing:-.01em}
+.wrap{max-width:1120px;padding:clamp(14px,3vw,28px)}
+header{padding:6px 2px 14px}
+header h1{font-size:clamp(24px,4vw,32px);font-weight:800;letter-spacing:-.045em}
+.card{box-shadow:var(--shadow);transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
+.grid{gap:15px}
+.hero{position:relative;overflow:hidden;background:linear-gradient(135deg,#171c25,#252c38);border-radius:26px;padding:clamp(22px,4vw,32px);box-shadow:0 18px 42px color-mix(in srgb,var(--acc) 15%,transparent)}
+.hero:after{content:"";position:absolute;width:240px;height:240px;border-radius:50%;right:-90px;top:-105px;background:radial-gradient(circle,color-mix(in srgb,var(--acc) 42%,transparent),transparent 70%);pointer-events:none}
+.hero .big{letter-spacing:-.06em;font-variant-numeric:tabular-nums}
+.kpi{min-height:104px;display:flex;flex-direction:column;justify-content:center;gap:5px}
+.kpi b{letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+h2{font-size:19px;letter-spacing:-.035em;margin-bottom:8px}
+button{transition:transform .15s ease,box-shadow .15s ease,border-color .15s ease,background .15s ease}
+button:hover{border-color:color-mix(in srgb,var(--acc) 45%,var(--line));box-shadow:0 5px 14px #0000000c}
+button:active{transform:scale(.98)}
+.pri{box-shadow:0 5px 15px color-mix(in srgb,var(--acc) 20%,transparent)}
+input,select{transition:border-color .15s ease,box-shadow .15s ease}
+input:focus,select:focus{border-color:var(--acc);box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 13%,transparent)}
+nav{backdrop-filter:blur(18px);border-radius:18px}
+nav button{border-radius:13px!important}
+nav button.on{background:color-mix(in srgb,#ffffff 5%,var(--card));}
+.fab{box-shadow:0 12px 28px color-mix(in srgb,var(--acc) 30%,transparent);font-weight:500}
+.row{border-radius:12px;padding:12px 9px;transition:background .15s ease}
+.row:hover{background:color-mix(in srgb,var(--acc) 5%,var(--card))}
+.bar{height:10px}
+.chips button{background:color-mix(in srgb,#ffffff 4%,var(--card));border-color:color-mix(in srgb,var(--acc) 18%,var(--line))}
+.bub{box-shadow:0 3px 12px #00000008;line-height:1.55}
+.bub.u{border-radius:16px 16px 5px 16px}
+.bub:not(.u){border-radius:16px 16px 16px 5px}
+.tip{padding:11px 14px}
+dialog{box-shadow:0 25px 80px #0005}
+.login .card{padding:28px;border-radius:26px;box-shadow:0 22px 70px #00000012}
+.login h1{letter-spacing:-.05em}
+@media(min-width:760px){nav{padding:7px;background:color-mix(in srgb,var(--card) 75%,transparent);border:1px solid var(--line);margin-bottom:20px}nav button{border-radius:999px!important}.card:hover{border-color:color-mix(in srgb,var(--acc) 22%,var(--line))}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important;scroll-behavior:auto!important}}
+
+</style>
+<style>
+.iof-countdown,.iof-clear{font-size:12px;margin-top:5px;display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border-radius:8px}
+.iof-countdown{color:#f0bd61;background:rgba(240,189,97,.11);border:1px solid rgba(240,189,97,.22)}
+.iof-clear{color:#50d6a1;background:rgba(80,214,161,.10);border:1px solid rgba(80,214,161,.20)}
 </style>
 </head>
 <body>
@@ -82,21 +127,20 @@ try{
   db = supabase.createClient(SUPABASE_URL.trim(), SUPABASE_ANON_KEY.trim());
 }catch(e){ fatal(e.message) }
 const $ = s => document.querySelector(s), app = $('#app'), dlg = $('#dlg');
-const DEF = {goal:10000, accent:'#0b8f6a', theme:'auto', cats:['Alimentação','Educação','Eletrônicos','Lazer','Pessoal','Outros'], budgets:{}, goals:null, colors:{}};
+const DEF = {goal:10000, accent:'#0b8f6a', theme:'dark', cats:['Alimentação','Educação','Eletrônicos','Lazer','Pessoal','Outros'], budgets:{}, goals:null, colors:{}};
 const S = {tx:[], cfg:{...DEF}, uid:null, view:'home', busy:false, month:new Date().toISOString().slice(0,7), msg:'',chat:[{h:'Oi! Me conta o que aconteceu e eu lanço. Ex.: <i>comprei um pastel de 10 reais hoje</i>, <i>recebi meu salário ontem</i> ou <i>guardei 200 no cofrinho</i>. Também respondo perguntas, como <i>quanto posso gastar?</i>'}]};
 const brl = n => (n<0?'-':'') + 'R$ ' + Math.abs(n).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
 const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-// Renderização segura de Markdown básico nas respostas da IA (HTML escapado antes de formatar).
+// Renderização segura de Markdown (listas, tabelas e texto) nas respostas da IA.
 function aiMarkdown(value){
-  let x=esc(value);
-  x=x.replace(/`([^`]+)`/g,'<code>$1</code>');
-  x=x.replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>');
-  x=x.replace(/(^|[\s])\*([^*\n]+)\*([\s.,!?;:]|$)/g,'$1<em>$2</em>$3');
-  const lines=x.split(/\r?\n/), out=[]; let ul=false,ol=false;
-  for(const line of lines){ const u=line.match(/^\s*[-•]\s+(.+)/), o=line.match(/^\s*\d+[.)]\s+(.+)/);
-    if(u||o){ if(ul!==!!u||ol!==!!o){if(ul)out.push('</ul>');if(ol)out.push('</ol>');ul=!!u;ol=!!o;out.push(ul?'<ul>':'<ol>')} out.push('<li>'+ (u?u[1]:o[1])+'</li>'); }
-    else {if(ul)out.push('</ul>');if(ol)out.push('</ol>');ul=ol=false;out.push(line?line:'<br>')}
-  } if(ul)out.push('</ul>');if(ol)out.push('</ol>'); return out.join('\n');
+  let raw=String(value??'').replace(/\\\|/g,'|').replace(/\\\\?\s*<br\s*\/?>/gi,'\n').replace(/\\\s*$/gm,'');
+  raw=raw.replace(/\r/g,'');
+  const inline=s=>{let x=esc(s); x=x.replace(/`([^`]+)`/g,'<code>$1</code>'); x=x.replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>'); x=x.replace(/\*([^*\n]+)\*/g,'<em>$1</em>'); return x;};
+  const lines=raw.split('\n'),out=[]; let ul=false,ol=false,table=[];
+  const closeLists=()=>{if(ul)out.push('</ul>');if(ol)out.push('</ol>');ul=ol=false;};
+  const flushTable=()=>{if(!table.length)return; closeLists(); const rows=table.map(l=>l.trim().replace(/^\|/,'').replace(/\|$/,'').split('|').map(c=>c.trim())); const valid=rows.filter(r=>!r.every(c=>/^:?-{3,}:?$/.test(c))); if(valid.length){out.push('<div class="md-table-wrap"><table class="md-table"><thead><tr>'+valid[0].map(c=>'<th>'+inline(c)+'</th>').join('')+'</tr></thead><tbody>'+valid.slice(1).map(r=>'<tr>'+valid[0].map((_,i)=>'<td>'+inline(r[i]||'')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>');} table=[];};
+  for(const line of lines){if(/^\s*\|.*\|\s*$/.test(line)){table.push(line);continue;} flushTable(); const u=line.match(/^\s*[-•]\s+(.+)/),o=line.match(/^\s*\d+[.)]\s+(.+)/),h=line.match(/^\s{0,3}(#{1,3})\s+(.+)/); if(u||o){if(ul!==!!u||ol!==!!o){closeLists();ul=!!u;ol=!!o;out.push(ul?'<ul>':'<ol>');}out.push('<li>'+inline(u?u[1]:o[1])+'</li>');}else{closeLists();if(h)out.push('<h'+h[1].length+'>'+inline(h[2])+'</h'+h[1].length+'>');else if(!line.trim())out.push('<br>');else out.push('<p>'+inline(line)+'</p>');}}
+  flushTable();closeLists();return out.join('\n');
 }
 const mlabel = (m,long) => new Date(+m.slice(0,4), +m.slice(5)-1, 1).toLocaleDateString('pt-BR',{month:long?'long':'short',year:long?'numeric':'2-digit'}).replace('.','');
 const dlabel = d => d.slice(8)+'/'+d.slice(5,7);
@@ -111,6 +155,8 @@ async function load(){
   S.tx=all;
   const {data:st}=await db.from('settings').select('data').maybeSingle();
   S.cfg={...DEF,...(st?.data||{})};
+  const hadLegacyKey=!!S.cfg.orKey; delete S.cfg.orKey;
+  if(hadLegacyKey && S.uid) await db.from('settings').upsert({user_id:S.uid,data:S.cfg});
   applyTheme(); render();
 }
 async function saveCfg(){ await db.from('settings').upsert({user_id:S.uid,data:S.cfg}); applyTheme(); }
@@ -155,7 +201,7 @@ function chart(series){
   const s=series.slice(-8), W=520,H=190,p=26, mx=Math.max(0,...s.map(x=>Math.max(x.in,x.out,x.bal)),1), bw=(W-p*2)/s.length;
   const y=v=>H-p-(Math.max(v,0)/mx)*(H-p*2), pts=s.map((x,i)=>`${p+bw*i+bw/2},${y(x.bal)}`).join(' ');
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Entradas, saídas e saldo por mês">`+
-   s.map((x,i)=>{const X=p+bw*i, w=bw*.28;return `<rect x="${X+bw*.14}" y="${y(x.in)}" width="${w}" height="${H-p-y(x.in)}" rx="3" fill="var(--acc)" opacity=".85"/><rect x="${X+bw*.14+w+2}" y="${y(x.out)}" width="${w}" height="${H-p-y(x.out)}" rx="3" fill="var(--bad)" opacity=".85"/><text x="${X+bw/2}" y="${H-8}" text-anchor="middle">${mlabel(x.k)}</text>`}).join('')+
+   s.map((x,i)=>{const X=p+bw*i, w=bw*.28;return `<rect x="${X+bw*.14}" y="${y(x.in)}" width="${w}" height="${H-p-y(x.in)}" rx="3" fill="#35d39a" opacity=".9"/><rect x="${X+bw*.14+w+2}" y="${y(x.out)}" width="${w}" height="${H-p-y(x.out)}" rx="3" fill="#ff647c" opacity=".9"/><text x="${X+bw/2}" y="${H-8}" text-anchor="middle">${mlabel(x.k)}</text>`}).join('')+
    `<polyline points="${pts}" fill="none" stroke="var(--gold)" stroke-width="2.5"/>`+s.map((x,i)=>`<circle cx="${p+bw*i+bw/2}" cy="${y(x.bal)}" r="3.5" fill="var(--gold)"/>`).join('')+`</svg>
    <p class="sm mut" style="margin:4px 0 0"><span class="pos">■</span> entradas &nbsp;<span class="neg">■</span> saídas &nbsp;<span style="color:var(--gold)">●</span> saldo acumulado</p>`;
 }
@@ -167,6 +213,14 @@ function shell(body){
   app.innerHTML=`<div class="wrap"><header><h1>Meu Financeiro</h1>${S.view==='home'||S.view==='list'?`<select id="mon" style="width:auto">${ms}</select>`:'<span></span>'}</header>
   <nav>${tabs.map(([v,i,l])=>`<button data-v="${v}" class="${S.view===v?'on':''}"><span>${i}</span>${l}</button>`).join('')}</nav>
   ${S.msg?`<div class="tip w">${esc(S.msg)}</div>`:''}${body}</div>${S.view==='chat'?'':'<button class="fab pri" data-add aria-label="Novo lançamento">+</button>'}`;
+}
+function projectionCard(c){
+  const now=new Date(), cur=now.toISOString().slice(0,7);
+  const closed=c.series.filter(x=>x.k<cur).slice(-3);
+  if(closed.length<2) return '<p class="mut">Com pelo menos dois meses completos de lançamentos, calculo uma projeção mais confiável. É uma estimativa, não garantia.</p>';
+  const avgIn=closed.reduce((a,x)=>a+x.in,0)/closed.length, avgOut=closed.reduce((a,x)=>a+x.out,0)/closed.length, avgNet=avgIn-avgOut;
+  const next=c.total+avgNet;
+  return `<p>Base: média dos últimos ${closed.length} meses completos.</p><div class="grid g3"><div class="kpi"><span class="mut sm">Entrada média</span><b class="pos">${brl(avgIn)}</b></div><div class="kpi"><span class="mut sm">Despesa média</span><b class="neg">${brl(avgOut)}</b></div><div class="kpi"><span class="mut sm">Saldo mensal médio</span><b>${brl(avgNet)}</b></div></div><div class="tip ${avgNet<0?'w':''}">${avgNet>=0?'Mantendo esse ritmo, o saldo estimado em um mês seria ':'Se o padrão continuar, o saldo estimado em um mês seria '}${brl(next)}. Não inclui eventos futuros que ainda não foram lançados.</div>`;
 }
 function home(){
   const c=calc(), net=c.inM-c.outM+c.yM;
@@ -181,18 +235,31 @@ function home(){
    <div class="card kpi"><span class="mut sm">Rendeu</span><b>${brl(c.yM)}</b></div>
    <div class="card kpi"><span class="mut sm">Patrimônio (bens)</span><b>${brl(c.asset)}</b></div></div>
   <div class="card"><h2>Divisão do dinheiro</h2>${pie([['Para gastar',Math.max(c.free,0)],['Cofrinho',Math.max(c.coff,0)]])}</div>
+  <div class="card"><h2>Projeção financeira</h2>${projectionCard(c)}</div>
   <div class="card"><h2>Metas</h2>${goalsCard(c)}</div>
   <div class="grid g2"><div class="card"><h2>Evolução</h2>${chart(c.series)}</div>
   <div class="card"><h2>Gastos por categoria</h2>${cats}</div></div>
   <div class="card"><h2>Dicas do mês</h2>${insights(c).map(([t,w])=>`<div class="tip ${w?'w':''}">${esc(t)}</div>`).join('')||'<p class="mut">Adicione lançamentos para receber dicas.</p>'}</div></div>`);
 }
+function iofInfo(t){
+  // IOF regressivo sobre rendimentos de aplicações resgatadas antes de 30 dias.
+  if(t.kind!=='save' || +t.amount<=0) return '';
+  const [y,m,d]=String(t.date).split('-').map(Number);
+  const aporte=new Date(Date.UTC(y,m-1,d));
+  const hoje=new Date(); const hojeUTC=Date.UTC(hoje.getFullYear(),hoje.getMonth(),hoje.getDate());
+  const idade=Math.max(0,Math.floor((hojeUTC-aporte.getTime())/86400000));
+  const falta=Math.max(0,30-idade);
+  return falta>0
+    ? `<div class="iof-countdown">⏳ IOF zera em <strong>${falta} ${falta===1?'dia':'dias'}</strong></div>`
+    : `<div class="iof-clear">✓ 30 dias completos · IOF zerado</div>`;
+}
 function rows(list){
   const ico={in:'⬆️',out:'⬇️',save:'🐷',yield:'✨'};
-  return list.map(t=>`<div class="row" data-edit="${t.id}" style="cursor:pointer"><span>${ico[t.kind]}</span><div class="t"><div>${esc(t.description||t.category)}</div><div class="mut sm">${dlabel(t.date)} · ${esc(t.category||'')}${t.asset?' · bem':''}</div></div><b class="${t.kind==='out'?'neg':'pos'}">${t.kind==='out'?'-':''}${brl(+t.amount)}</b></div>`).join('')||'<p class="mut">Nada por aqui ainda.</p>';
+  return list.map(t=>`<div class="row" data-edit="${t.id}" data-search="${esc(norm((t.description||'')+' '+(t.category||'')+' '+t.date+' '+KN[t.kind]))}" style="cursor:pointer"><span>${ico[t.kind]}</span><div class="t"><div>${esc(t.description||t.category)}</div><div class="mut sm">${dlabel(t.date)} · ${esc(t.category||'')}${t.asset?' · bem':''}</div>${iofInfo(t)}</div><b class="${t.kind==='out'?'neg':'pos'}">${t.kind==='out'?'-':''}${brl(+t.amount)}</b></div>`).join('')||'<p class="mut">Nada por aqui ainda.</p>';
 }
 function list(){
   const f=S.filter||'all', l=S.tx.filter(t=>t.date.startsWith(S.month==='all'?'':S.month)&&t.kind!=='yield'&&(f==='all'||t.kind===f));
-  shell(`<div class="card"><div class="seg" style="margin-bottom:8px">${[['all','Tudo'],['in','Entradas'],['out','Saídas'],['save','Cofrinho']].map(([k,l])=>`<button data-f="${k}" class="${f===k?'on':''}">${l}</button>`).join('')}</div>${rows(l.slice(0,300))}</div>`);
+  shell(`<div class="card"><div class="seg" style="margin-bottom:12px">${[['all','Tudo'],['in','Entradas'],['out','Saídas'],['save','Cofrinho']].map(([k,l])=>`<button data-f="${k}" class="${f===k?'on':''}">${l}</button>`).join('')}</div><label for="txSearch">Buscar lançamento</label><input id="txSearch" type="search" placeholder="Descrição, categoria ou data…" autocomplete="off" style="margin-bottom:8px"><div id="txRows">${rows(l.slice(0,300))}</div><p id="txEmpty" class="mut sm" hidden>Nenhum lançamento corresponde à busca.</p></div>`);
 }
 function coff(){
   const c=calc(), sv=S.tx.filter(t=>t.kind==='save'), ys=S.tx.filter(t=>t.kind==='yield');
@@ -204,9 +271,9 @@ function cfg(){
   const c=S.cfg;
   shell(`<div class="grid g2"><div class="card"><h2>Preferências</h2>
   <label>Tema</label><select id="theme">${[['auto','Automático'],['light','Claro'],['dark','Escuro']].map(([v,l])=>`<option value="${v}" ${c.theme===v?'selected':''}>${l}</option>`).join('')}</select>
-  <label>Chave da Groq (só se não usar a função do Supabase)</label><input id="ork" type="password" autocomplete="off" placeholder="gsk_..." value="${esc(c.orKey||'')}">
+  <div class="tip">🔐 Chave Groq protegida no servidor Supabase Edge Function. Não coloque segredo neste HTML.</div>
   <label>Modelo</label><input id="orm" value="${esc(c.orModel||'openai/gpt-oss-120b')}">
-  <p class="mut sm">O jeito recomendado é a função do Supabase (veja o LEIA-ME), que deixa a chave só no servidor.</p>
+  <p class="mut sm">Configure GROQ_API_KEY como Secret da Edge Function. Este HTML não solicita nem armazena chave de API.</p>
   <label>Categorias de saída (separadas por vírgula)</label><input id="cats" value="${esc(c.cats.join(', '))}"></div>
   <div class="card"><h2>Orçamento mensal por categoria</h2><p class="mut sm">Deixe em branco para não limitar.</p>
   ${c.cats.map(k=>`<label>${esc(k)}</label><input data-b="${esc(k)}" type="number" step="0.01" value="${c.budgets[k]||''}">`).join('')}</div></div>
@@ -297,17 +364,12 @@ function answer(n){ const c=calc();
 
 /* ---------- IA em duas etapas: a IA monta os filtros, o app calcula, a IA escreve a resposta ---------- */
 async function orCall(messages,temp=0.2,max=1500){
-  const key=(S.cfg.orKey||'').trim();
-  if(!key) throw new Error('A chave Groq não está salva. Vá em Ajustes, informe sua chave gsk_ e salve.');
-  for(let i=0;i<2;i++){
-    let r; try{ r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{'Authorization':'Bearer '+key,'Content-Type':'application/json','X-Title':'Meu Financeiro'},body:JSON.stringify({model:S.cfg.orModel||'openai/gpt-oss-120b',temperature:temp,max_tokens:max,messages})}) }
-    catch{ throw new Error('Não consegui conectar ao OpenRouter.') }
-    let d; try{ d=await r.json() }catch{ throw new Error('Resposta inválida do OpenRouter.') }
-    if(!r.ok||d.error) throw new Error('Groq: '+(d?.error?.message||'HTTP '+r.status));
-    let c=d?.choices?.[0]?.message?.content; if(Array.isArray(c)) c=c.map(x=>x?.text||'').join('\n');
-    if(String(c||'').trim()) return String(c).trim();
-  }
-  throw new Error('O modelo devolveu resposta vazia. Troque o modelo em Ajustes.');
+  if(!S.uid) throw new Error('Faça login novamente para usar a assistente.');
+  const {data,error}=await db.functions.invoke('finance-ai',{body:{messages,temperature:temp,max_tokens:max,model:S.cfg.orModel||'openai/gpt-oss-120b'}});
+  if(error) throw new Error('Edge Function finance-ai: '+(error.message||'falha na chamada. Confirme deploy, autenticação e secret GROQ_API_KEY.'));
+  const content=data?.content;
+  if(typeof content!=='string'||!content.trim()) throw new Error(data?.error||'A função de IA retornou resposta vazia.');
+  return content.trim();
 }
 const parseJ=t=>{ const s=String(t||'').replace(/```(?:json)?/gi,''), a=s.indexOf('{'), b=s.lastIndexOf('}'); if(a<0||b<=a) return null; try{ return JSON.parse(s.slice(a,b+1)) }catch{ return null } };
 const hist=()=>S.chat.filter(m=>!m.pending).slice(-9,-1).map(m=>({role:m.u?'user':'assistant',content:(new DOMParser().parseFromString(m.h,'text/html').body.textContent||'').slice(0,600)}));
@@ -471,7 +533,7 @@ const PRE={preto:{n:'Preto total',bg:'#000000',card:'#0d0d0d',ink:'#f4f4f4',bad:
  mar:{n:'Azul oceano',bg:'#0a1628',card:'#112240',ink:'#e6f1ff',bad:'#ff8a6b',gold:'#ffd166',acc:'#38bdf8'}};
 const hex=v=>{const c=document.createElement('canvas').getContext('2d'); c.fillStyle='#000000'; c.fillStyle=v; return c.fillStyle};
 const colv=k=>k==='acc'?hex(S.cfg.accent):((S.cfg.colors||{})[k]||hex(getComputedStyle(document.documentElement).getPropertyValue('--'+k).trim()||'#000'));
-function readCfg(){ const c=S.cfg; c.theme=$('#theme').value; c.orKey=$('#ork').value.trim(); c.orModel=$('#orm').value.trim()||'openai/gpt-oss-120b';
+function readCfg(){ const c=S.cfg; c.theme=$('#theme').value; delete c.orKey; c.orModel=$('#orm').value.trim()||'openai/gpt-oss-120b';
   c.cats=$('#cats').value.split(',').map(x=>x.trim()).filter(Boolean); c.budgets={}; document.querySelectorAll('[data-b]').forEach(i=>{if(+i.value>0)c.budgets[i.dataset.b]=+i.value});
   c.goals=[...document.querySelectorAll('.goal')].map(el=>({id:el.dataset.gid,name:el.querySelector('[data-gf=name]').value.trim()||'Meta',target:+el.querySelector('[data-gf=target]').value||0,base:el.querySelector('[data-gf=base]').value})); c.goal=c.goals[0]?c.goals[0].target:0; }
 function goalsCard(c){
@@ -515,7 +577,7 @@ const dl=(name,txt,type)=>{ const a=document.createElement('a'); a.href=URL.crea
 function backup(){ const cfg={...S.cfg}; delete cfg.orKey; dl('backup-financeiro-'+dayStr(0)+'.json',JSON.stringify({v:1,cfg,tx:S.tx.map(({id,user_id,created_at,...r})=>r)}),'application/json'); }
 async function restore(f){ if(!f) return;
   try{ const b=JSON.parse(await f.text()); if(!Array.isArray(b.tx)) throw new Error('Arquivo de backup inválido.');
-    if(await importRows(b.tx.map(t=>({kind:t.kind,date:t.date,description:t.description,category:t.category,amount:t.amount,asset:!!t.asset})))){ S.cfg={...DEF,...b.cfg,orKey:S.cfg.orKey}; await saveCfg(); render() }
+    if(await importRows(b.tx.map(t=>({kind:t.kind,date:t.date,description:t.description,category:t.category,amount:t.amount,asset:!!t.asset})))){ S.cfg={...DEF,...b.cfg}; delete S.cfg.orKey; await saveCfg(); render() }
   }catch(err){ S.msg='Falha ao restaurar: '+err.message; render(); S.msg='' } }
 
 function render(){ ({home,list,chat,coff,yld,mon,cfg})[S.view](); }
@@ -578,7 +640,7 @@ app.addEventListener('click',async e=>{
   else if(b.id==='imp'){ try{ await importRows(await (await fetch('seed.json')).json()) }catch(err){ S.msg='Falha ao importar: '+err.message; render() } }
 });
 app.addEventListener('keydown',e=>{ if(e.target.id==='ci'&&e.key==='Enter'){e.preventDefault();send()} });
-app.addEventListener('input',e=>{ const k=e.target.dataset.col; if(!k) return; if(k==='acc') S.cfg.accent=e.target.value; else (S.cfg.colors=S.cfg.colors||{})[k]=e.target.value; applyTheme() });
+app.addEventListener('input',e=>{ if(e.target.id==='txSearch'){ const q=norm(e.target.value.trim()); let shown=0; document.querySelectorAll('#txRows [data-edit]').forEach(row=>{ const ok=!q||norm(row.dataset.search||'').includes(q); row.hidden=!ok; if(ok) shown++; }); const empty=$('#txEmpty'); if(empty) empty.hidden=shown>0; return; } const k=e.target.dataset.col; if(!k) return; if(k==='acc') S.cfg.accent=e.target.value; else (S.cfg.colors=S.cfg.colors||{})[k]=e.target.value; applyTheme() });
 app.addEventListener('change',e=>{ if(e.target.id==='pf') photo(e.target.files[0]); if(e.target.id==='bf') restore(e.target.files[0]); if(e.target.id==='xf') importX(e.target.files[0]); if(e.target.id==='mon'){S.month=e.target.value;render()} });
 
 /* ---------- login ---------- */
