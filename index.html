@@ -106,6 +106,24 @@ dialog{box-shadow:0 25px 80px #0005}
 .iof-countdown{color:#f0bd61;background:rgba(240,189,97,.11);border:1px solid rgba(240,189,97,.22)}
 .iof-clear{color:#50d6a1;background:rgba(80,214,161,.10);border:1px solid rgba(80,214,161,.20)}
 </style>
+<style>
+:root{--in:#35d39a;--out:#ff647c;--yl:#ffd166;--sv:#5eb8ff;--as:#c792ff}
+:root[data-t=light]{--in:#0b8f6a;--out:#d9482b;--yl:#b7791f;--sv:#1d6fd1;--as:#7c3aed}
+:root,:root[data-t=dark]{--ink:#fff;--mut:#c9d0dc;--line:#323a48}
+.hero,.hero .big{color:#fff}.hero .mut{color:rgba(255,255,255,.82)}
+.pos,.k-in{color:var(--in)}.neg,.k-out{color:var(--out)}
+.k-yield{color:var(--yl)}.k-save{color:var(--sv)}.k-asset{color:var(--as)}
+.chip{width:34px;height:34px;display:grid;place-items:center;border-radius:11px;flex:none}
+.cb-in{background:color-mix(in srgb,var(--in) 20%,transparent)}
+.cb-out{background:color-mix(in srgb,var(--out) 20%,transparent)}
+.cb-save{background:color-mix(in srgb,var(--sv) 20%,transparent)}
+.cb-yield{background:color-mix(in srgb,var(--yl) 20%,transparent)}
+.tbl tr td:nth-child(4){color:var(--yl)}.tbl tr td:nth-child(5){color:var(--sv)}
+.tipsnav{cursor:pointer}.tipsnav:hover{border-color:var(--sv)}
+.tcard{display:flex;gap:12px;padding:14px;margin:10px 0;border-radius:16px;border:1px solid var(--line);border-left:4px solid var(--tc);background:color-mix(in srgb,var(--tc) 9%,var(--card))}
+.tcard .ti{font-size:22px}.tcard p{margin:4px 0 0}
+.plan{margin:0;padding-left:20px}.plan li{margin:8px 0}
+</style>
 </head>
 <body>
 <div id="app"></div>
@@ -652,6 +670,52 @@ function loginView(err){
 }
 if(db) db.auth.onAuthStateChange((ev,s)=>{ if(s){ if(S.uid!==s.user.id){S.uid=s.user.id; setTimeout(load,0)} } else { S.uid=null; S.tx=[]; loginView() } });
 
+</script>
+<script>
+S.tips={};
+const _r=render;
+render=function(){ S.view==='tips'?tips():_r(); decorate(); };
+function decorate(){
+ document.querySelectorAll('.row[data-edit]').forEach(r=>{const t=S.tx.find(x=>x.id===r.dataset.edit);if(!t)return;
+  const b=r.querySelector(':scope>b');if(b)b.className='k-'+t.kind;r.firstElementChild.className='chip cb-'+t.kind});
+ document.querySelectorAll('.kpi').forEach(k=>{const l=k.firstElementChild?.textContent||'',b=k.querySelector('b');
+  const m=/^Entrou/.test(l)?['in','in']:/^Saiu/.test(l)?['out','out']:/^Rendeu/.test(l)?['yield','yl']:/^Patrim/.test(l)?['asset','as']:null;
+  if(m&&b){b.className='k-'+m[0];k.style.borderTop='3px solid var(--'+m[1]+')'}});
+ document.querySelectorAll('h2').forEach(h=>{if(h.textContent.trim().startsWith('Dicas do mês')){const c=h.parentElement;c.dataset.tips='';c.classList.add('tipsnav');
+  if(!h.querySelector('span'))h.insertAdjacentHTML('beforeend',' <span class="sm k-save" style="float:right">Análise com IA →</span>')}});
+}
+async function genTips(force){
+ const k=S.month; if(S.tipsLoad||(S.tips[k]&&!force))return;
+ S.tipsLoad=true;S.tipsErr='';render();
+ try{
+  const c=calc();
+  const sys=`Você é consultora financeira pessoal no app "Meu Financeiro". Responda SOMENTE JSON: {"titulo":"curto","resumo":"2 frases","nota":0-100,"dicas":[{"tipo":"alerta|ok|dica|meta|economia","titulo":"curto","texto":"1-2 frases com valores reais em R$"}],"plano":["ação concreta"]}. Faça 5 a 7 dicas e 3 a 4 itens no plano. Português do Brasil, tom amigável e direto. Use apenas os números fornecidos, sem inventar. Hoje: ${dayStr(0)}.`;
+  const raw=await orCall([{role:'system',content:sys},{role:'user',content:`Período: ${ml()}. ${snap()} ${ctx()} Orçamentos: ${JSON.stringify(S.cfg.budgets)}. Alertas atuais: ${insights(c).map(x=>x[0]).join(' | ')}`}],0.4,1500);
+  const p=parseJ(raw); if(!p||!Array.isArray(p.dicas))throw new Error('A IA não devolveu o formato esperado. Tente de novo.');
+  S.tips[k]=p;
+ }catch(e){S.tipsErr=e.message}
+ S.tipsLoad=false; if(S.view==='tips')render();
+}
+function tips(){
+ const c=calc(),p=S.tips[S.month],net=c.inM-c.outM+c.yM,n=p&&p.nota!=null?Math.max(0,Math.min(100,+p.nota)):null,
+ E={alerta:['⚠️','var(--out)'],ok:['✅','var(--in)'],dica:['💡','var(--yl)'],meta:['🎯','var(--sv)'],economia:['💰','var(--as)']};
+ shell(`<div class="grid"><div><button class="ghost" data-v="home">← Voltar ao painel</button></div>
+ <div class="card hero"><div class="mut">Dicas de ${ml()}</div><div class="big" style="font-size:clamp(26px,7vw,40px)">${p?esc(p.titulo||'Sua análise'):'Análise inteligente'}</div>
+ <div class="mut" style="margin-top:8px">${S.tipsLoad?'⏳ A IA está analisando seus lançamentos…':p?esc(p.resumo||''):'Toque em gerar para a IA analisar seus dados.'}</div>
+ ${n!=null?`<div class="bar" style="margin-top:14px"><i style="width:${n}%;background:var(--in)"></i></div><div class="sm mut" style="margin-top:6px">Saúde financeira: ${Math.round(n)}/100</div>`:''}</div>
+ <div class="grid g3"><div class="card kpi" style="border-top:3px solid var(--in)"><span class="mut sm">Entrou</span><b class="k-in">${brl(c.inM)}</b></div>
+ <div class="card kpi" style="border-top:3px solid var(--out)"><span class="mut sm">Saiu</span><b class="k-out">${brl(c.outM)}</b></div>
+ <div class="card kpi" style="border-top:3px solid var(--sv)"><span class="mut sm">Resultado</span><b class="${net>=0?'k-in':'k-out'}">${brl(net)}</b></div></div>
+ ${S.tipsErr?`<div class="tip w">${esc(S.tipsErr)}</div>`:''}
+ ${p?`<div class="card"><h2>Dicas personalizadas</h2>${(p.dicas||[]).map(d=>{const e=E[d.tipo]||E.dica;return `<div class="tcard" style="--tc:${e[1]}"><span class="ti">${e[0]}</span><div><b>${esc(d.titulo)}</b><p>${esc(d.texto)}</p></div></div>`}).join('')}</div>
+ ${(p.plano||[]).length?`<div class="card"><h2>Plano para o próximo mês</h2><ol class="plan">${p.plano.map(x=>`<li>${esc(x)}</li>`).join('')}</ol></div>`:''}`:''}
+ <div class="card"><h2>Alertas automáticos</h2>${insights(c).map(([t,w])=>`<div class="tip ${w?'w':''}">${esc(t)}</div>`).join('')||'<p class="mut">Sem alertas.</p>'}</div>
+ <button class="pri" data-gentips ${S.tipsLoad?'disabled':''}>${S.tipsLoad?'Analisando…':p?'🔄 Gerar nova análise':'✨ Gerar análise com IA'}</button></div>`);
+}
+app.addEventListener('click',e=>{
+ if(e.target.closest('[data-tips]')){S.view='tips';render();genTips();window.scrollTo(0,0)}
+ else if(e.target.closest('[data-gentips]'))genTips(true);
+});
 </script>
 </body>
 </html>
