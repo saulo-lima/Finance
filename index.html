@@ -124,7 +124,11 @@ dialog{box-shadow:0 25px 80px #0005}
 .tcard .ti{font-size:22px}.tcard p{margin:4px 0 0}
 .plan{margin:0;padding-left:20px}.plan li{margin:8px 0}
 </style>
-</head>
+<style>
+#ci{flex:1;min-width:0;resize:none;overflow-y:auto;max-height:160px;line-height:1.4;font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere}
+#ci:focus{outline:2px solid var(--acc);outline-offset:1px}
+.bub{overflow-wrap:anywhere}.bub.u{white-space:pre-wrap}
+</style></head>
 <body>
 <div id="app"></div>
 <dialog id="dlg"></dialog>
@@ -510,11 +514,11 @@ async function say0(text,img){
 }
 function chat(){
   shell(`<div class="chips" style="margin-bottom:8px"><button data-chatq="Faça um resumo financeiro do mês atual: entradas, saídas e saldo.">📊 Resumo do mês</button><button data-chatq="Quais são meus maiores gastos de todo o período? Agrupe por assunto.">🔎 Maiores gastos</button><button data-chatq="Analise meus gastos por categoria e destaque onde posso economizar.">💡 Onde economizar</button><button data-chatq="Compare meus gastos dos últimos 3 meses.">📅 Comparar meses</button><button data-clear-chat="1">🧹 Limpar conversa</button></div><div class="card chat" id="cb">${S.chat.map(m=>`<div class="bub ${m.u?'u':''}">${m.h}</div>`).join('')}</div>
-  ${qbar()}<div style="display:flex;gap:8px;margin-top:10px"><input id="ci" placeholder="Pergunte ou registre um lançamento…" autocomplete="off"><button id="cp" aria-label="Foto do comprovante">📷</button><input type="file" id="pf" accept="image/*" hidden><button class="pri" id="cs" ${S.busy?'disabled':''}>${S.busy?'Aguarde…':'Enviar'}</button></div>
+  ${qbar()}<div style="display:flex;gap:8px;margin-top:10px;align-items:flex-end"><textarea id="ci" rows="1" placeholder="Pergunte ou registre um lançamento…" autocomplete="off" enterkeyhint="send"></textarea><button id="cp" aria-label="Foto do comprovante">📷</button><input type="file" id="pf" accept="image/*" hidden><button class="pri" id="cs" ${S.busy?'disabled':''}>${S.busy?'Aguarde…':'Enviar'}</button></div>
   <p class="mut sm">Pergunte em linguagem natural, peça análises, comparações, agrupamentos por assunto ou registre gastos e entradas. As respostas analíticas são feitas pela IA com base nos seus lançamentos salvos.</p>`);
   const b=$('#cb'); b.scrollTop=b.scrollHeight; if(!S.busy) $('#ci')?.focus({preventScroll:true});
 }
-function send(){ const i=$('#ci'), v=i.value.trim(); if(v){ i.value=''; say(v) } }
+function send(){ const i=$('#ci'), v=i.value.trim(); if(v){ i.value=''; i.style.height='auto'; say(v) } }
 
 /* ---------- importar planilha .xlsx no navegador ---------- */
 async function importRows(rows){
@@ -657,7 +661,7 @@ app.addEventListener('click',async e=>{
     const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['\ufeff'+h+body],{type:'text/csv;charset=utf-8'})); a.download='meu-financeiro-'+dayStr(0)+'.csv'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000) }
   else if(b.id==='imp'){ try{ await importRows(await (await fetch('seed.json')).json()) }catch(err){ S.msg='Falha ao importar: '+err.message; render() } }
 });
-app.addEventListener('keydown',e=>{ if(e.target.id==='ci'&&e.key==='Enter'){e.preventDefault();send()} });
+app.addEventListener('keydown',e=>{ if(e.target.id==='ci'&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send()} });
 app.addEventListener('input',e=>{ if(e.target.id==='txSearch'){ const q=norm(e.target.value.trim()); let shown=0; document.querySelectorAll('#txRows [data-edit]').forEach(row=>{ const ok=!q||norm(row.dataset.search||'').includes(q); row.hidden=!ok; if(ok) shown++; }); const empty=$('#txEmpty'); if(empty) empty.hidden=shown>0; return; } const k=e.target.dataset.col; if(!k) return; if(k==='acc') S.cfg.accent=e.target.value; else (S.cfg.colors=S.cfg.colors||{})[k]=e.target.value; applyTheme() });
 app.addEventListener('change',e=>{ if(e.target.id==='pf') photo(e.target.files[0]); if(e.target.id==='bf') restore(e.target.files[0]); if(e.target.id==='xf') importX(e.target.files[0]); if(e.target.id==='mon'){S.month=e.target.value;render()} });
 
@@ -717,5 +721,7 @@ app.addEventListener('click',e=>{
  else if(e.target.closest('[data-gentips]'))genTips(true);
 });
 </script>
-</body>
+<script>
+app.addEventListener('input',e=>{ if(e.target.id==='ci'){ const t=e.target; t.style.height='auto'; t.style.height=Math.min(t.scrollHeight,160)+'px'; } });
+</script></body>
 </html>
