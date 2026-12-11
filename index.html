@@ -294,66 +294,59 @@ function answer(n){ const c=calc();
   if(/pode|posso|sobr|reserva|dispon/.test(n)) return `Você pode gastar ${brl(c.free)} sem mexer no cofrinho.`;
   return `Seu saldo total é ${brl(c.total)}: ${brl(c.free)} para gastar e ${brl(c.coff)} no cofrinho.`;
 }
-async function askAI(text,img){
+
+/* ---------- IA em duas etapas: a IA monta os filtros, o app calcula, a IA escreve a resposta ---------- */
+async function orCall(messages,temp=0.2,max=1500){
   const key=(S.cfg.orKey||'').trim();
   if(!key) throw new Error('A chave OpenRouter não está salva. Vá em Ajustes, informe a chave e salve.');
-  const c=calc(), today=dayStr(0);
-  const txContext=S.tx.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(t=>
-    `${t.date} | ${KN[t.kind]||t.kind} | ${t.category||''} | ${t.description||''} | R$ ${Number(t.amount||0).toFixed(2)}${t.asset?' | bem':''}`
-  ).join('\n');
-  const sys=`Você é a assistente financeira pessoal do usuário. Converse naturalmente em português brasileiro, seja útil, objetiva e nunca invente valores nem transações. Hoje: ${today}.
-Categorias permitidas: ${S.cfg.cats.join(', ')}.
-Você deve retornar SOMENTE um JSON válido, sem markdown, neste formato: {"tx":[],"reply":"resposta ao usuário","q":true}.
-Quando o usuário fizer pergunta, conversar ou pedir análise: tx deve ser [] e responda em reply usando apenas os dados fornecidos. Se não houver dados suficientes, diga isso claramente e peça esclarecimento.
-Quando o usuário relatar um lançamento que deseja registrar: tx contém objeto(s) {"kind":"out|in|save|yield","date":"AAAA-MM-DD","description":"descrição curta","category":"categoria válida","amount":numero positivo,"neg":false}; reply pode confirmar ou pedir informação. out=gasto, in=dinheiro recebido, save=aporte/resgate (neg:true para resgate), yield=rendimento. Não registre perguntas hipotéticas, exemplos, simulações nem frases como 'quanto eu gastaria se'. Se o valor/data estiver ambíguo, não invente: tx=[] e peça confirmação.
-Saldo calculado localmente: total ${brl(c.total)}, disponível ${brl(c.free)}, cofrinho ${brl(c.coff)}. Entradas no período selecionado ${brl(c.inM)}, saídas ${brl(c.outM)}, rendimento ${brl(c.yM)}. Contexto agregado: ${ctx()}.
-Lançamentos recentes (data | tipo | categoria | descrição | valor):\n${txContext||'Sem lançamentos.'}
-PRIORIDADE: responda perguntas e análises sempre usando sua capacidade de IA; não delegue perguntas ao cálculo local simplista. Analise semanticamente descrições e categorias: termos como escola/educação podem incluir Feira de Ciências, material escolar, mensalidade, uniforme, transporte escolar e outros itens claramente relacionados, mesmo que a palavra escola não apareça literalmente. Não exija correspondência literal. Para 'em todo período', considere TODO o histórico fornecido, sem limitar a mês/ano; para períodos explícitos, filtre pelas datas. Some apenas lançamentos de saída reais (kind saída), exclua entradas, aportes/cofrinho e rendimentos. Informe total, quantidade de lançamentos e exemplos/itens incluídos, explicando brevemente o critério de agrupamento. Se houver ambiguidade real, indique-a e pergunte, sem inventar. Não confunda aporte no cofrinho com despesa de consumo. Se a informação não estiver na lista, diga que não consegue confirmar.`;
-  const messages=[{role:'system',content:sys},{role:'user',content:img?[{type:'text',text:text||'Analise este comprovante e identifique se desejo registrar.'},{type:'image_url',image_url:{url:img}}]:text}];
-  let response;
-  try{
-    response=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:{'Authorization':'Bearer '+key,'Content-Type':'application/json','X-Title':'Meu Financeiro'},body:JSON.stringify({model:S.cfg.orModel||'openrouter/free',temperature:0.2,max_tokens:1400,messages})});
-  }catch(e){throw new Error('Não consegui conectar ao OpenRouter. Confira sua internet e tente novamente.');}
-  let data; try{data=await response.json()}catch{throw new Error('OpenRouter retornou uma resposta inválida.');}
-  if(!response.ok||data.error){const detail=data?.error?.message||data?.message||`HTTP ${response.status}`; throw new Error('OpenRouter: '+detail);}
-  // Alguns modelos/rotas OpenRouter devolvem content vazio, blocos multimodais ou apenas reasoning.
-  const extract=payload=>{
-    const msg=payload?.choices?.[0]?.message||{};
-    let content=msg.content??msg.output_text??payload?.output_text;
-    if(Array.isArray(content)) content=content.map(x=>typeof x==='string'?x:(x?.text||x?.content||'')).join('\n');
-    if(typeof content==='string'&&content.trim()) return content.trim();
-    if(typeof msg.reasoning==='string'&&msg.reasoning.trim()) return msg.reasoning.trim();
-    if(Array.isArray(msg.reasoning_details)) return msg.reasoning_details.map(x=>x?.text||'').join('\n').trim();
-    return '';
-  };
-  let raw=extract(data);
-  // Uma resposta vazia pode ser um problema transitório da rota/modelo; tenta novamente uma vez.
-  if(!raw){
-    const retryMessages=[...messages,{role:'user',content:'Por favor, conclua a resposta agora. Retorne exclusivamente JSON válido com as chaves tx, reply e q. Para uma pergunta, tx deve ser [] e reply deve conter a resposta.'}];
-    let retry; try{retry=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:{'Authorization':'Bearer '+key,'Content-Type':'application/json','X-Title':'Meu Financeiro'},body:JSON.stringify({model:S.cfg.orModel||'openrouter/free',temperature:0.1,max_tokens:2200,messages:retryMessages})});}catch{throw new Error('A primeira resposta veio vazia e a tentativa automática não conseguiu conectar. Confira a internet ou troque o modelo.');}
-    let rd; try{rd=await retry.json()}catch{throw new Error('A tentativa automática da OpenRouter retornou uma resposta inválida.');}
-    if(!retry.ok||rd.error) throw new Error('OpenRouter na segunda tentativa: '+(rd?.error?.message||`HTTP ${retry.status}`));
-    raw=extract(rd); data=rd;
+  for(let i=0;i<2;i++){
+    let r; try{ r=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:{'Authorization':'Bearer '+key,'Content-Type':'application/json','X-Title':'Meu Financeiro'},body:JSON.stringify({model:S.cfg.orModel||'openrouter/free',temperature:temp,max_tokens:max,messages})}) }
+    catch{ throw new Error('Não consegui conectar ao OpenRouter.') }
+    let d; try{ d=await r.json() }catch{ throw new Error('Resposta inválida do OpenRouter.') }
+    if(!r.ok||d.error) throw new Error('OpenRouter: '+(d?.error?.message||'HTTP '+r.status));
+    let c=d?.choices?.[0]?.message?.content; if(Array.isArray(c)) c=c.map(x=>x?.text||'').join('\n');
+    if(String(c||'').trim()) return String(c).trim();
   }
-  if(!raw){const ch=data?.choices?.[0]||{}, msg=ch.message||{}, reason=ch.finish_reason||ch.native_finish_reason||'não informado', model=data?.model||S.cfg.orModel||'modelo configurado';
-    throw new Error(`OpenRouter retornou conteúdo vazio mesmo após 2 tentativas (modelo: ${model}; finish_reason: ${reason}; ${msg.refusal?'recusa: '+msg.refusal:'sem texto no campo content'}). Tente selecionar outro modelo em Ajustes.`);}
-  const parseJson=txt=>{ const cleaned=String(txt||'').replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'').trim(); const a=cleaned.indexOf('{'), b=cleaned.lastIndexOf('}'); if(a<0||b<=a)return null; try{const obj=JSON.parse(cleaned.slice(a,b+1)); if(obj&&typeof obj==='object'&&('reply' in obj||'tx' in obj))return obj;}catch{} return null; };
-  let parsed=parseJson(raw);
-  if(parsed) return parsed;
-  // Modelos free às vezes ignoram o contrato JSON e devolvem análise/razonamento em prosa.
-  // Para perguntas, fazemos uma recuperação pedindo resposta final natural, sem expor esse texto interno.
-  const isQuestion=/\?|\b(compare|comparar|comparação|analise|análise|quanto|quais|qual|como|mostre|resumo|últimos|ultimos|gastei|recebi|total|economizar)\b/i.test(text||'');
-  if(isQuestion){
-    const recovery=[...messages,{role:'user',content:'A resposta anterior não respeitou o formato e não deve ser mostrada. Agora responda DIRETAMENTE à pergunta original em português brasileiro, em texto final claro e conciso, usando os lançamentos presentes no contexto. Não descreva seu raciocínio, não diga o que pretende fazer, não invente dados e não produza JSON.'}];
-    let rr; try{rr=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:{'Authorization':'Bearer '+key,'Content-Type':'application/json','X-Title':'Meu Financeiro'},body:JSON.stringify({model:S.cfg.orModel||'openrouter/free',temperature:0.1,max_tokens:2200,messages:recovery})});}catch{throw new Error('O modelo ignorou o formato JSON e a recuperação não conectou. Tente novamente.');}
-    let rj;try{rj=await rr.json()}catch{throw new Error('A resposta de recuperação veio inválida.');}
-    if(!rr.ok||rj.error)throw new Error('Falha ao recuperar resposta em texto: '+(rj?.error?.message||`HTTP ${rr.status}`));
-    const rm=rj?.choices?.[0]?.message||{};let answer=rm.content;
-    if(Array.isArray(answer))answer=answer.map(x=>x?.text||'').join('\n');
-    answer=String(answer||'').trim();
-    if(answer){const clean=parseJson(answer);if(clean)return clean;return {tx:[],reply:answer,q:true};}
+  throw new Error('O modelo devolveu resposta vazia. Troque o modelo em Ajustes.');
+}
+const parseJ=t=>{ const s=String(t||'').replace(/```(?:json)?/gi,''), a=s.indexOf('{'), b=s.lastIndexOf('}'); if(a<0||b<=a) return null; try{ return JSON.parse(s.slice(a,b+1)) }catch{ return null } };
+const hist=()=>S.chat.filter(m=>!m.pending).slice(-9,-1).map(m=>({role:m.u?'user':'assistant',content:(new DOMParser().parseFromString(m.h,'text/html').body.textContent||'').slice(0,600)}));
+function snap(){ const c=calc(), ds=S.tx.map(t=>t.date).sort();
+  return `Saldo total ${brl(c.total)}; para gastar ${brl(c.free)}; cofrinho ${brl(c.coff)}. Por mês: ${c.series.map(x=>x.k+' entrou '+brl(x.in)+' saiu '+brl(x.out)).join('; ')||'sem dados'}. Metas: ${goals().map(g=>g.name+' '+brl(g.target)).join('; ')}. ${S.tx.length} lançamentos, de ${ds[0]||'-'} a ${ds[ds.length-1]||'-'}.` }
+function vocab(){ const m={}; S.tx.forEach(t=>{ if(t.kind==='out'&&t.description&&!(t.description in m)) m[t.description]=t.category });
+  return Object.entries(m).slice(0,250).map(([d,c])=>d+'→'+c).join('; ') }
+function runQuery(q){
+  const kinds=[].concat(q.kind||'out'), kw=(q.keywords||[]).map(norm).filter(Boolean), cats=(q.categories||[]).map(norm);
+  let l=S.tx.filter(t=>kinds.includes(t.kind)&&!(t.kind==='out'&&t.asset&&!q.include_assets)&&(!q.from||t.date>=q.from)&&(!q.to||t.date<=q.to));
+  if(kw.length||cats.length) l=l.filter(t=>{ const s=norm((t.description||'')+' '+(t.category||'')); return kw.some(w=>s.includes(w))||cats.includes(norm(t.category||'')) });
+  const g={}, gb=q.group_by||'none';
+  if(gb!=='none') l.forEach(t=>{ const k=gb==='month'?t.date.slice(0,7):gb==='description'?(t.description||'?'):(t.category||'?'); g[k]=g[k]||[0,0]; g[k][0]+=+t.amount; g[k][1]++ });
+  const ge=Object.entries(g).map(([k,v])=>({[gb]:k,total:Math.round(v[0]*100)/100,qtd:v[1]}));
+  ge.sort((a,b)=>gb==='month'?(a.month<b.month?-1:1):b.total-a.total);
+  return {filtro:q,total:Math.round(l.reduce((a,t)=>a+ +t.amount,0)*100)/100,qtd:l.length,grupos:ge.slice(0,20),
+    itens:l.slice().sort((a,b)=>b.amount-a.amount).slice(0,25).map(t=>`${t.date} | ${t.description} | ${t.category} | ${t.amount}`)};
+}
+async function askAI(text,img){
+  const today=dayStr(0), H=hist();
+  const sys=`Você é a assistente financeira do app "Meu Financeiro". Fale em português do Brasil, natural e direta. Hoje: ${today}. Categorias de saída: ${S.cfg.cats.join(', ')}.
+Responda SOMENTE com JSON: {"intent":"query|add|chat","queries":[],"tx":[],"reply":""}
+- Pergunta sobre os dados (totais, comparações, análises, onde economizar, "quanto gastei com X"): intent "query". Preencha "queries" (até 4); o app calcula os números exatos e depois você escreve a resposta. Cada query: {"kind":"out|in|save|yield","from":"AAAA-MM-DD","to":"AAAA-MM-DD","keywords":[],"categories":[],"group_by":"category|month|description|none"}. Omita from/to para todo o período. Calcule as datas de "esse mês", "mês passado", "semana" etc. a partir de hoje. Em keywords ponha o termo e seus sinônimos/itens relacionados, minúsculas e sem acento (ex.: escola → escola, material, mensalidade, uniforme, feira de ciencias, xerox, apostila). Para comparar períodos, uma query por período. Para análise geral use group_by category ou month.
+- Registrar lançamento (usuário afirma que aconteceu, com valor claro): intent "add", tx=[{"kind":"out|in|save|yield","date":"AAAA-MM-DD","description":"curta","category":"válida","amount":número positivo,"neg":false}] (neg:true = resgate do cofrinho), reply = confirmação curta. Se faltar valor, intent "chat" e pergunte.
+- Conversa, dica, dúvida geral, ou algo que o resumo já responde: intent "chat" com a resposta em reply.
+Use o histórico para entender follow-ups ("e no mês passado?", "e com lanche?"). Nunca invente valores.
+Resumo: ${snap()}
+Itens já lançados (descrição→categoria): ${vocab()||'nenhum'}`;
+  const user={role:'user',content:img?[{type:'text',text:text||'Leia este comprovante e lance o total como saída.'},{type:'image_url',image_url:{url:img}}]:text};
+  const raw=await orCall([{role:'system',content:sys},...H,user],0.1,1200), plan=parseJ(raw);
+  if(!plan) return /\?/.test(text||'')&&!/^\s*\{/.test(raw)?{tx:[],reply:raw,q:true}:{tx:[],reply:'',q:false};
+  const tx=Array.isArray(plan.tx)?plan.tx:[];
+  if(Array.isArray(plan.queries)&&plan.queries.length){
+    const res=plan.queries.slice(0,4).map(runQuery);
+    const ans=await orCall([{role:'system',content:`Você é a assistente financeira do app "Meu Financeiro". Responda em português do Brasil, de forma clara e objetiva (use **negrito** e listas curtas se ajudar). Use SOMENTE os números abaixo, já calculados com exatidão pelo app; não recalcule nem invente. Informe o total, a quantidade e exemplos de itens incluídos; se algo estiver ambíguo ou sem resultado, diga. Hoje: ${today}.\nResumo geral: ${snap()}`},
+      ...H,{role:'user',content:`${text}\n\nResultados calculados:\n${JSON.stringify(res)}`}],0.3,1200);
+    return {tx,reply:ans,q:!tx.length};
   }
-  throw new Error('A IA não retornou JSON válido para registrar a transação. Nada foi salvo, para evitar lançamento incorreto. Tente reformular.');
+  return {tx,reply:plan.reply||'',q:!tx.length&&plan.intent!=='add'};
 }
 async function say(text,img){
   if(S.busy) return;
@@ -407,7 +400,7 @@ function localFinanceQuery(text){
 async function say0(text,img){
   const n=norm(text||'');
   if(!img){ const cm=await command(text,n); if(cm){ S.chat.push({h:cm}); return render() } }
-  const question=!img&&(/\?/.test(text)||/\b(quanto|qual|como|por que|porque|me explica|me mostre|mostra|analisa|an[aá]lise|compare|compara|resuma|detalha|me diga|quero saber)\b/.test(n)||/^(oi\b|olá\b|ola\b|bom dia\b|boa tarde\b|boa noite\b)/.test(n));
+  const question=false;
   if(question){
     const qa=await askAI(text);
     if(qa?.reply) S.chat.push({h:aiMarkdown(qa.reply)+'<div class="mut sm" style="margin-top:4px">🤖 OpenRouter</div>'});
