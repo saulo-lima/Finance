@@ -399,13 +399,10 @@ function localFinanceQuery(text){
 }
 async function say0(text,img){
   const n=norm(text||'');
-  if(!img){ const cm=await command(text,n); if(cm){ S.chat.push({h:cm}); return render() } }
-  const question=false;
-  if(question){
-    const qa=await askAI(text);
-    if(qa?.reply) S.chat.push({h:aiMarkdown(qa.reply)+'<div class="mut sm" style="margin-top:4px">🤖 OpenRouter</div>'});
-    else S.chat.push({h:'A IA respondeu sem uma mensagem útil. Tente reformular a pergunta ou selecionar outro modelo.'});
-    return render();
+  if(!img){
+    const cm=await command(text,n); if(cm){ S.chat.push({h:cm}); return render() }
+    // Perguntas simples de soma são calculadas localmente, sem depender do modelo/JSON.
+    const local=localFinanceQuery(text); if(local){ S.chat.push({h:local}); return render() }
   }
   let rows=[], miss=[], note='';
   const bk=[...(text||'').matchAll(/(.*?)R\$\s*([\d.]+,\d{2})\s+(\d{2})\/(\d{2})\/(\d{4})/gs)], isOut=/sa[ií]das?|gastos?|despesas?/i.test(text||'');
