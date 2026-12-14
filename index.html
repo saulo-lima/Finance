@@ -826,6 +826,82 @@ dlg.addEventListener('click',e=>{ if(e.target.id==='pa-x') dlg.close(); else if(
 
 tabs.splice(5,0,['pat','💎','Patrimônio']);
 const _r2=render; render=function(){ S.view==='pat'?pat():_r2(); };
+window.MFPat={P,nw,line,load:loadPat};
+})();
+</script>
+<script id="mf-dashboard">
+/* ===== Dashboard inteligente (aditivo): período, comparações, previsão de fechamento, patrimônio ===== */
+(function(){
+const D={p:'month',from:'',to:''};
+const iso=d=>d.toISOString().slice(0,10), U=s=>new Date(s+'T00:00:00Z');
+const addD=(s,n)=>{const d=U(s);d.setUTCDate(d.getUTCDate()+n);return iso(d)};
+const addY=(s,n)=>{const d=U(s);d.setUTCFullYear(d.getUTCFullYear()+n);return iso(d)};
+const addM=(s,n)=>{const d=U(s);d.setUTCMonth(d.getUTCMonth()+n);return iso(d)};
+const eom=m=>iso(new Date(Date.UTC(+m.slice(0,4),+m.slice(5),0)));
+const fd=s=>s.split('-').reverse().join('/');
+const pct=n=>n.toFixed(1).replace('.',',')+'%';
+
+function range(){
+  const t=dayStr(0);
+  if(D.p==='month'){const m=S.month==='all'?t.slice(0,7):S.month;return {a:m+'-01',b:eom(m),l:mlabel(m,1)}}
+  if(D.p==='quarter'){const q=Math.floor((+t.slice(5,7)-1)/3),y=t.slice(0,4),p=n=>String(n).padStart(2,'0');return {a:`${y}-${p(q*3+1)}-01`,b:eom(`${y}-${p(q*3+3)}`),l:(q+1)+'º trimestre de '+y}}
+  if(D.p==='year'){const y=t.slice(0,4);return {a:y+'-01-01',b:y+'-12-31',l:'ano de '+y}}
+  const a=D.from||t.slice(0,7)+'-01', b=D.to||t; return {a,b,l:fd(a)+' a '+fd(b)};
+}
+function others(r){
+  const k={month:1,quarter:3,year:12}[D.p]; let pa,pb,ya,yb;
+  if(k){ pa=addM(r.a,-k); pb=eom(addM(r.b.slice(0,7)+'-01',-k).slice(0,7)); ya=addY(r.a,-1); yb=eom(addY(r.b.slice(0,7)+'-01',-1).slice(0,7)); }
+  else { const len=(U(r.b)-U(r.a))/864e5+1; pb=addD(r.a,-1); pa=addD(pb,-(len-1)); ya=addY(r.a,-1); yb=addY(r.b,-1); }
+  return {pa,pb,ya,yb};
+}
+const tot=(a,b)=>{ const w=t=>t.date>=a&&t.date<=b; return {in:K('in',w),out:K('out',t=>w(t)&&!t.asset),yl:K('yield',w)} };
+const res=x=>Math.round((x.in-x.out+x.yl)*100)/100;
+function delta(cur,prev,bad){ if(!prev) return '<span class="mut">—</span>'; const p=(cur-prev)/Math.abs(prev)*100, good=(p>=0)!==!!bad;
+  return `<span style="color:var(${good?'--acc':'--bad'})">${p>=0?'+':''}${pct(p)}</span>`; }
+
+function forecast(){
+  const t=dayStr(0), m=t.slice(0,7), d=+t.slice(8), N=+eom(m).slice(8), c=calc();
+  const out=K('out',x=>x.date.startsWith(m)&&!x.asset), pace=out/d, projOut=pace*N, rest=Math.max(projOut-out,0);
+  return {d,N,out,pace,projOut,rest,free:c.free,final:c.free-rest,low:d<5,label:mlabel(m,1)};
+}
+
+function card(){
+  const r=range(), o=others(r), c=tot(r.a,r.b), p=tot(o.pa,o.pb), y=tot(o.ya,o.yb), f=forecast(), t=dayStr(0);
+  const rate=c.in>0?(c.in-c.out)/c.in*100:null;
+  const seg=[['month','Mês'],['quarter','Trimestre'],['year','Ano'],['custom','Outro']].map(([k,l])=>`<button data-dsh="${k}" class="${D.p===k?'on':''}">${l}</button>`).join('');
+  const custom=D.p==='custom'?`<div class="grid g2" style="margin-top:10px"><div><label>De</label><input id="d-f" type="date" value="${r.a}"></div><div><label>Até</label><input id="d-t" type="date" value="${r.b}"></div></div><button data-dsh="apply" style="margin-top:8px">Aplicar período</button>`:'';
+  const row=(n,k,bad)=>`<tr><td>${n}</td><td><b>${brl(c[k])}</b></td><td>${brl(p[k])} ${delta(c[k],p[k],bad)}</td><td>${brl(y[k])} ${delta(c[k],y[k],bad)}</td></tr>`;
+  const rc={in:c.in,out:c.out,yl:c.yl}, R=[res(c),res(p),res(y)];
+  const MP=window.MFPat; let patHtml='';
+  if(MP){ if(!MP.P.loaded){ MP.P.loaded=true; MP.load().then(()=>render()); }
+    const n=MP.nw(), s=MP.P.snaps, ch=s.length>=2?(+s[s.length-1].net)-(+s[s.length-2].net):null;
+    patHtml=`<div class="card"><h2>Evolução patrimonial</h2><div class="kpi"><b>${brl(n.net)}</b></div>
+      <p class="mut sm">${ch===null?'Variação aparece após 2 meses de registros.':'Variação desde o registro anterior: <b style="color:var(--'+(ch>=0?'acc':'bad')+')">'+brl(ch)+'</b>'}</p>
+      ${MP.P.ok?MP.line(s.map(x=>+x.net)):'<p class="mut sm">Cadastre ativos e dívidas na aba Patrimônio para detalhar.</p>'}
+      <button data-v="pat" style="margin-top:8px">Abrir Patrimônio</button></div>`; }
+  return `<div class="card" id="mf-dash"><h2>Período: ${esc(r.l)}</h2><div class="seg" style="margin-top:8px">${seg}</div>${custom}
+  ${D.p==='month'?'<p class="mut sm">Usa o mês escolhido no seletor do topo.</p>':''}
+  <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px">
+   <div><span class="mut sm">Receitas</span><b style="display:block">${brl(c.in)}</b></div><div><span class="mut sm">Despesas</span><b style="display:block">${brl(c.out)}</b></div>
+   <div><span class="mut sm">Rendimentos</span><b style="display:block">${brl(c.yl)}</b></div><div><span class="mut sm">Taxa de economia</span><b style="display:block">${rate===null?'—':pct(rate)}</b></div></div>
+  ${rate!==null?`<p class="mut sm">Taxa = (receitas − despesas) ÷ receitas = (${brl(c.in)} − ${brl(c.out)}) ÷ ${brl(c.in)}. Bens e cofrinho não contam como despesa.</p>`:''}
+  <div style="overflow-x:auto;margin-top:8px"><table class="md-table" style="min-width:420px"><thead><tr><th></th><th>Atual</th><th>Anterior (${fd(o.pa)} a ${fd(o.pb)})</th><th>Ano passado</th></tr></thead><tbody>
+   ${row('Receitas','in',0)}${row('Despesas','out',1)}${row('Rendimentos','yl',0)}
+   <tr><td>Resultado</td><td><b>${brl(R[0])}</b></td><td>${brl(R[1])} ${delta(R[0],R[1],0)}</td><td>${brl(R[2])} ${delta(R[0],R[2],0)}</td></tr></tbody></table></div>
+  ${r.b>t?'<p class="mut sm">Período em andamento: comparado com períodos anteriores completos.</p>':''}</div>
+  <div class="card"><h2>Previsão de fechamento (${esc(f.label)})</h2><p class="mut sm"><b>Projeção, não é dado real.</b></p>
+   <div class="kpi"><b>${brl(f.final)}</b><span class="mut sm">reserva estimada no fim do mês</span></div>
+   <p class="mut sm">Gasto até hoje: ${brl(f.out)} em ${f.d} dia(s) = ${brl(f.pace)}/dia × ${f.N} dias = ${brl(f.projOut)} no mês.<br>Falta gastar (estimado): ${brl(f.rest)}.<br>Reserva estimada = reserva atual ${brl(f.free)} − ${brl(f.rest)} = ${brl(f.final)}.</p>
+   <p class="mut sm">Não inclui receitas futuras nem contas fixas ainda não lançadas.${f.low?' Poucos dias de dados: estimativa pouco confiável.':''}</p></div>${patHtml}`;
+}
+
+function inject(){ if(S.view!=='home') return; const h=app.querySelector('.hero'); if(!h||app.querySelector('#mf-dash')) return; h.insertAdjacentHTML('afterend',card()); }
+const _r3=render; render=function(){ _r3(); inject(); };
+
+app.addEventListener('click',e=>{ const b=e.target.closest('[data-dsh]'); if(!b) return; const a=b.dataset.dsh;
+  if(a==='apply'){ const f=$('#d-f').value,t=$('#d-t').value; if(!f||!t||f>t){alert('Confira as datas.');return} D.from=f;D.to=t;D.p='custom' }
+  else { if(a==='custom'&&!D.from){ D.from=dayStr(0).slice(0,7)+'-01'; D.to=dayStr(0) } D.p=a }
+  render(); });
 })();
 </script>
 </body>
