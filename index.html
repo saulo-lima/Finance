@@ -436,7 +436,7 @@ async function say(text,img){
   if(S.busy) return;
   S.busy=true;
   if(!img) S.chat.push({u:1,h:esc(text)});
-  S.chat.push({pending:1,h:'⏳ Processando…'});
+  S.chat.push({pending:1,h:'<span class="dots"><i></i><i></i><i></i></span>'});
   render();
   try { await say0(text,img); }
   catch(e){ S.chat.push({h:'Não consegui concluir: '+esc(e?.message||String(e))}); }
@@ -503,6 +503,7 @@ async function say0(text,img){
       if(!(p.amount>0)){miss.push(c);continue}
       rows.push({kind:p.kind,date:p.date,description:p.desc,category:p.cat,amount:p.kind==='save'&&p.neg?-p.amount:p.amount,asset:false}); } }
   let h='';
+  if(rows.length&&!(await window.mfConfirm(rows))){ rows=[]; h='Nada foi lançado.'; }
   if(rows.length){ const {data,error}=await db.from('transactions').insert(rows).select();
     if(error) h='Não consegui salvar: '+esc(error.message);
     else { S.tx=[...data,...S.tx].sort((a,b)=>a.date<b.date?1:-1);
@@ -902,6 +903,43 @@ app.addEventListener('click',e=>{ const b=e.target.closest('[data-dsh]'); if(!b)
   if(a==='apply'){ const f=$('#d-f').value,t=$('#d-t').value; if(!f||!t||f>t){alert('Confira as datas.');return} D.from=f;D.to=t;D.p='custom' }
   else { if(a==='custom'&&!D.from){ D.from=dayStr(0).slice(0,7)+'-01'; D.to=dayStr(0) } D.p=a }
   render(); });
+})();
+</script>
+<style id="mf-chat-style">
+#cb{max-width:760px;margin-inline:auto}
+.bub:not(.u){background:transparent;border:0;box-shadow:none;padding:4px 2px;max-width:100%;border-radius:0}
+.bub.u{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:20px 20px 6px 20px}
+#ci{border-radius:22px;padding:12px 16px}#cs{border-radius:50%;width:42px;height:42px;padding:0}
+.chips button{border-radius:999px}
+.cfcard{border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--card);margin-top:6px}
+.cfcard .r{padding:6px 0;border-bottom:1px solid var(--line)}.cfcard .r:last-of-type{border:0}
+.cfb{display:flex;gap:8px;margin-top:10px}
+.dots i{display:inline-block;width:7px;height:7px;margin-right:4px;border-radius:50%;background:var(--mut);animation:mfd 1s infinite ease-in-out}
+.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+@keyframes mfd{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
+</style>
+<script id="mf-chat">
+/* ===== Chat: confirmação antes de gravar + aviso de duplicados | Lançar rápido sem categorias excluídas ===== */
+(function(){
+const exc=()=>(S.cfg.quickExclude||['Alimentação']).map(norm);
+topItems=function(){ const m={}, ex=exc();
+  S.tx.filter(t=>t.kind==='out'&&!t.asset&&t.description&&!ex.includes(norm(t.category||''))).forEach(t=>{ const k=norm(t.description), e=m[k]||(m[k]={d:t.description,c:t.category,n:0,a:{}}); e.n++; e.a[t.amount]=(e.a[t.amount]||0)+1 });
+  return Object.values(m).filter(e=>e.n>=2).sort((x,y)=>y.n-x.n).slice(0,8).map(e=>({d:e.d,c:e.c,n:e.n,a:+Object.entries(e.a).sort((x,y)=>y[1]-x[1])[0][0]})); };
+
+window.mfConfirm=function(rows){ return new Promise(res=>{
+  S.chat=S.chat.filter(m=>!m.pending);
+  const dup=r=>S.tx.some(t=>t.kind===r.kind&&t.date===r.date&&Math.abs(+t.amount-Math.abs(r.amount))<.005&&norm(t.description||'')===norm(r.description||''));
+  const list=rows.map(r=>`<div class="r"><b>${KN[r.kind]}</b> · ${esc(r.description||'—')}${r.kind==='out'?' · '+esc(r.category):''}<br>${brl(+r.amount)} · ${r.date===dayStr(0)?'hoje':dlabel(r.date)}${dup(r)?'<br><span style="color:var(--bad)">⚠️ Já existe um lançamento igual neste dia.</span>':''}</div>`).join('');
+  S.cf={res,msg:{cf:1,h:`<div class="cfcard"><b>Confirmar ${rows.length>1?rows.length+' lançamentos':'lançamento'}?</b>${list}<div class="cfb"><button class="pri" data-cf="1">Confirmar</button><button data-cf="0">Cancelar</button></div></div>`}};
+  S.chat.push(S.cf.msg); render(); }); };
+function close(ok){ const c=S.cf; if(!c) return; S.cf=null; c.msg.h=c.msg.h.replace(/<div class="cfb">.*<\/div><\/div>$/s,`<div class="mut sm" style="margin-top:8px">${ok?'Confirmado.':'Cancelado.'}</div></div>`); c.res(ok); }
+app.addEventListener('click',e=>{ const b=e.target.closest('[data-cf]'); if(b) close(b.dataset.cf==='1'); });
+app.addEventListener('change',async e=>{ const x=e.target.closest('[data-qx]'); if(!x) return;
+  const set=new Set(S.cfg.quickExclude||['Alimentação']); x.checked?set.add(x.dataset.qx):set.delete(x.dataset.qx);
+  S.cfg.quickExclude=[...set]; await saveCfg(); });
+const _r4=render; render=function(){ if(S.cf&&S.view!=='chat') close(false); _r4();
+  if(S.view==='cfg'&&!app.querySelector('#mf-qx')){ const ex=exc(), g=app.querySelector('.grid');
+    if(g) g.insertAdjacentHTML('beforeend',`<div class="card" id="mf-qx"><h2>Lançar rápido</h2><p class="mut sm">Marque as categorias que <b>não</b> devem aparecer nos atalhos.</p>${S.cfg.cats.map(c=>`<label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" style="width:auto" data-qx="${esc(c)}" ${ex.includes(norm(c))?'checked':''}> ${esc(c)}</label>`).join('')}</div>`); } };
 })();
 </script>
 </body>
