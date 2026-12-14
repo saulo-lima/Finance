@@ -294,7 +294,7 @@ function cfg(){
   shell(`<div class="grid g2"><div class="card"><h2>Preferências</h2>
   <label>Tema</label><select id="theme">${[['auto','Automático'],['light','Claro'],['dark','Escuro']].map(([v,l])=>`<option value="${v}" ${c.theme===v?'selected':''}>${l}</option>`).join('')}</select>
   <div class="tip">🔐 Chave Groq protegida no servidor Supabase Edge Function. Não coloque segredo neste HTML.</div>
-  <label>Modelo</label><input id="orm" value="${esc(c.orModel||'openai/gpt-oss-120b')}">
+  <label>Modelo</label><select id="orm">${(()=>{const cur=c.orModel||'openai/gpt-oss-120b',l=MF_MODELS.some(m=>m[0]===cur)?MF_MODELS:[[cur,cur],...MF_MODELS];return l.map(([v,n])=>`<option value="${esc(v)}" ${v===cur?'selected':''}>${esc(n)}</option>`).join('')})()}</select>
   <p class="mut sm">Configure GROQ_API_KEY como Secret da Edge Function. Este HTML não solicita nem armazena chave de API.</p>
   <label>Categorias de saída (separadas por vírgula)</label><input id="cats" value="${esc(c.cats.join(', '))}"></div>
   <div class="card"><h2>Orçamento mensal por categoria</h2><p class="mut sm">Deixe em branco para não limitar.</p>
@@ -971,6 +971,50 @@ app.addEventListener('click',e=>{ if(e.target.closest('#mic')) mic() });
 app.addEventListener('keydown',e=>{ if(e.target.id==='ci'&&e.key==='Enter'&&!e.shiftKey&&innerWidth>=760){ e.preventDefault(); send() } });
 const _r5=render; render=function(){ _r5(); if(S.view==='chat'){ if(SR) $('#mic')?.removeAttribute('hidden'); place(); const i=$('#ci'); if(i){ i.style.height='auto'; i.style.height=Math.min(i.scrollHeight,160)+'px' } window.scrollTo(0,document.body.scrollHeight) } };
 addEventListener('resize',place); if(window.visualViewport){ visualViewport.addEventListener('resize',place); visualViewport.addEventListener('scroll',place) }
+})();
+</script>
+<style id="mf-ui-style">
+html{scroll-behavior:smooth}body{transition:background .3s,color .3s}::selection{background:color-mix(in srgb,var(--acc) 35%,transparent)}
+@keyframes mfIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes mfPop{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}
+@keyframes mfDraw{to{stroke-dashoffset:0}}
+@keyframes mfGrow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes mfSpin{from{transform:rotate(-70deg) scale(.85);opacity:0}to{transform:none;opacity:1}}
+.wrap .grid>*{animation:mfIn .5s cubic-bezier(.2,.7,.2,1) both}
+.wrap .grid>*:nth-child(2){animation-delay:.05s}.wrap .grid>*:nth-child(3){animation-delay:.1s}.wrap .grid>*:nth-child(4){animation-delay:.15s}.wrap .grid>*:nth-child(5){animation-delay:.2s}.wrap .grid>*:nth-child(n+6){animation-delay:.25s}
+.card svg{animation:mfSpin .8s cubic-bezier(.2,.8,.2,1) both;transform-origin:center}
+.card svg polyline{stroke-dasharray:1;stroke-dashoffset:1;animation:mfDraw 1.2s ease .1s forwards}
+.card svg rect{transform-box:fill-box;transform-origin:bottom;animation:mfGrow .7s cubic-bezier(.2,.8,.2,1) both}
+.bub:last-child{animation:mfIn .35s ease both}
+button{transition:transform .15s,background .2s,border-color .2s,box-shadow .2s}button:active{transform:scale(.96)}
+.card:hover{transform:translateY(-2px)}
+.kpi{transition:transform .2s,border-color .2s}.kpi:hover{border-color:var(--acc)}
+dialog[open]{animation:mfPop .25s ease}dialog::backdrop{backdrop-filter:blur(5px);background:#0006}
+nav button.on{box-shadow:0 4px 14px color-mix(in srgb,var(--acc) 30%,transparent)}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--acc);outline-offset:1px;transition:outline-offset .15s}
+.chatfull header{display:none}
+.chatfull #cb{border:0;background:transparent;box-shadow:none;padding:4px 0;margin:0 auto 190px;max-width:760px;min-height:calc(100dvh - 340px)}
+.chhd{display:flex;align-items:center;gap:8px;max-width:760px;margin:0 auto 8px}.chhd select{width:auto;max-width:100%;flex:1;border-radius:999px;padding:8px 14px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.card svg polyline{stroke-dashoffset:0!important}}
+</style>
+<script id="mf-ui">
+(function(){
+const DEFM='openai/gpt-oss-120b';
+window.MF_MODELS=[[DEFM,'GPT-OSS 120B · mais inteligente'],['qwen/qwen3.8-27b','Qwen 3.8 27B · alternativa'],['openai/gpt-oss-20b','GPT-OSS 20B · rápido e barato']];
+const opts=cur=>{ const l=MF_MODELS.some(m=>m[0]===cur)?MF_MODELS:[[cur,cur],...MF_MODELS]; return l.map(([v,n])=>`<option value="${esc(v)}" ${v===cur?'selected':''}>${esc(n)}</option>`).join('') };
+const _oc=orCall;
+orCall=async function(m,t,x){ try{ return await _oc(m,t,x) }catch(e){
+  const old=S.cfg.orModel; if((old||DEFM)===DEFM) throw e;
+  S.cfg.orModel=DEFM; try{ const r=await _oc(m,t,x); S.chat.push({h:'⚠️ O modelo escolhido falhou; usei o GPT-OSS 120B.'}); return r } finally{ S.cfg.orModel=old } } };
+app.addEventListener('change',async e=>{ if(e.target.id!=='chm') return; S.cfg.orModel=e.target.value; await saveCfg(); });
+const cu={};
+function countUp(){ document.querySelectorAll('.kpi b,.big').forEach((el,i)=>{ const t=el.textContent.trim(); if(el.children.length||!/^-?R\$/.test(t)) return;
+  const to=(t[0]==='-'?-1:1)*parseFloat(t.replace(/[^\d,]/g,'').replace(',','.')), k=S.view+':'+i, from=cu[k]??0; cu[k]=to; if(!isFinite(to)||from===to) return;
+  const t0=performance.now(); (function f(now){ const p=Math.min(1,(now-t0)/750); el.textContent=brl(from+(to-from)*(1-Math.pow(1-p,3))); if(p<1) requestAnimationFrame(f) })(t0); }); }
+const _r6=render; render=function(){ _r6(); app.classList.toggle('chatfull',S.view==='chat');
+  if(S.view==='chat'&&!app.querySelector('#chhd')) $('#cb')?.insertAdjacentHTML('beforebegin',`<div class="chhd" id="chhd"><span class="mut sm">Modelo</span><select id="chm" aria-label="Modelo de IA">${opts(S.cfg.orModel||DEFM)}</select></div>`);
+  document.querySelectorAll('svg polyline').forEach(p=>p.setAttribute('pathLength','1'));
+  if(S.view==='home') countUp(); };
 })();
 </script>
 </body>
