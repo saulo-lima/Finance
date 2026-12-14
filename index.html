@@ -515,8 +515,7 @@ async function say0(text,img){
 }
 function chat(){
   shell(`<div class="chips" style="margin-bottom:8px"><button data-chatq="Faça um resumo financeiro do mês atual: entradas, saídas e saldo.">📊 Resumo do mês</button><button data-chatq="Quais são meus maiores gastos de todo o período? Agrupe por assunto.">🔎 Maiores gastos</button><button data-chatq="Analise meus gastos por categoria e destaque onde posso economizar.">💡 Onde economizar</button><button data-chatq="Compare meus gastos dos últimos 3 meses.">📅 Comparar meses</button><button data-clear-chat="1">🧹 Limpar conversa</button></div><div class="card chat" id="cb">${S.chat.map(m=>`<div class="bub ${m.u?'u':''}">${m.h}</div>`).join('')}</div>
-  ${qbar()}<div style="display:flex;gap:8px;margin-top:10px;align-items:flex-end"><textarea id="ci" rows="1" placeholder="Pergunte ou registre um lançamento…" autocomplete="off" enterkeyhint="send"></textarea><button id="cp" aria-label="Foto do comprovante">📷</button><input type="file" id="pf" accept="image/*" hidden><button class="pri" id="cs" ${S.busy?'disabled':''}>${S.busy?'Aguarde…':'Enviar'}</button></div>
-  <p class="mut sm">Pergunte em linguagem natural, peça análises, comparações, agrupamentos por assunto ou registre gastos e entradas. As respostas analíticas são feitas pela IA com base nos seus lançamentos salvos.</p>`);
+  <div id="cbar">${qbar()}<div class="in"><textarea id="ci" rows="1" placeholder="Pergunte ou registre um lançamento…" autocomplete="off" enterkeyhint="send"></textarea><div class="cbtns"><div class="l"><button type="button" class="ib" id="cp" aria-label="Anexar comprovante" title="Anexar comprovante"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button><input type="file" id="pf" accept="image/*" hidden></div><div class="r"><button type="button" class="ib" id="mic" aria-label="Ditar" title="Ditar" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button type="button" class="ib send" id="cs" aria-label="Enviar" ${S.busy?'disabled':''}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div></div></div></div>`);
   const b=$('#cb'); b.scrollTop=b.scrollHeight; if(!S.busy) $('#ci')?.focus({preventScroll:true});
 }
 function send(){ const i=$('#ci'), v=i.value.trim(); if(v){ i.value=''; i.style.height='auto'; say(v) } }
@@ -880,12 +879,14 @@ function card(){
       <p class="mut sm">${ch===null?'Variação aparece após 2 meses de registros.':'Variação desde o registro anterior: <b style="color:var(--'+(ch>=0?'acc':'bad')+')">'+brl(ch)+'</b>'}</p>
       ${MP.P.ok?MP.line(s.map(x=>+x.net)):'<p class="mut sm">Cadastre ativos e dívidas na aba Patrimônio para detalhar.</p>'}
       <button data-v="pat" style="margin-top:8px">Abrir Patrimônio</button></div>`; }
-  return `<div class="card" id="mf-dash"><h2>Período: ${esc(r.l)}</h2><div class="seg" style="margin-top:8px">${seg}</div>${custom}
+  const nl=MP?MP.nw().net:calc().asset;
+  const kp=`<div class="grid g3" id="mf-kp"><div class="card kpi"><span class="mut sm">Entrou — ${esc(r.l)}</span><b class="pos">${brl(c.in)}</b></div><div class="card kpi"><span class="mut sm">Saiu — ${esc(r.l)}</span><b class="neg">${brl(c.out)}</b></div><div class="card kpi"><span class="mut sm">Rendeu</span><b>${brl(c.yl)}</b></div><div class="card kpi"><span class="mut sm">Patrimônio líquido</span><b>${brl(nl)}</b></div></div>`;
+  const per=`<div class="card" id="mf-dash"><h2>Período: ${esc(r.l)}</h2><div class="seg" style="margin-top:8px">${seg}</div>${custom}
   ${D.p==='month'?'<p class="mut sm">Usa o mês escolhido no seletor do topo.</p>':''}
   <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px">
    <div><span class="mut sm">Receitas</span><b style="display:block">${brl(c.in)}</b></div><div><span class="mut sm">Despesas</span><b style="display:block">${brl(c.out)}</b></div>
    <div><span class="mut sm">Rendimentos</span><b style="display:block">${brl(c.yl)}</b></div><div><span class="mut sm">Taxa de economia</span><b style="display:block">${rate===null?'—':pct(rate)}</b></div></div>
-  ${rate!==null?`<p class="mut sm">Taxa = (receitas − despesas) ÷ receitas = (${brl(c.in)} − ${brl(c.out)}) ÷ ${brl(c.in)}. Bens e cofrinho não contam como despesa.</p>`:''}
+  <div style="margin-top:10px"><b>Gasto × Saldo</b>${pie([['Gasto',c.out],['Saldo',Math.max(c.in+c.yl-c.out,0)]])}${c.out>c.in+c.yl?'<p class="mut sm" style="color:var(--bad)">As despesas passaram das receitas neste período.</p>':''}</div>
   <div style="overflow-x:auto;margin-top:8px"><table class="md-table" style="min-width:420px"><thead><tr><th></th><th>Atual</th><th>Anterior (${fd(o.pa)} a ${fd(o.pb)})</th><th>Ano passado</th></tr></thead><tbody>
    ${row('Receitas','in',0)}${row('Despesas','out',1)}${row('Rendimentos','yl',0)}
    <tr><td>Resultado</td><td><b>${brl(R[0])}</b></td><td>${brl(R[1])} ${delta(R[0],R[1],0)}</td><td>${brl(R[2])} ${delta(R[0],R[2],0)}</td></tr></tbody></table></div>
@@ -893,10 +894,11 @@ function card(){
   <div class="card"><h2>Previsão de fechamento (${esc(f.label)})</h2><p class="mut sm"><b>Projeção, não é dado real.</b></p>
    <div class="kpi"><b>${brl(f.final)}</b><span class="mut sm">reserva estimada no fim do mês</span></div>
    <p class="mut sm">Gasto até hoje: ${brl(f.out)} em ${f.d} dia(s) = ${brl(f.pace)}/dia × ${f.N} dias = ${brl(f.projOut)} no mês.<br>Falta gastar (estimado): ${brl(f.rest)}.<br>Reserva estimada = reserva atual ${brl(f.free)} − ${brl(f.rest)} = ${brl(f.final)}.</p>
-   <p class="mut sm">Não inclui receitas futuras nem contas fixas ainda não lançadas.${f.low?' Poucos dias de dados: estimativa pouco confiável.':''}</p></div>${patHtml}`;
+   <p class="mut sm">Não inclui receitas futuras nem contas fixas ainda não lançadas.${f.low?' Poucos dias de dados: estimativa pouco confiável.':''}</p></div>`;
+  return kp+patHtml+per;
 }
 
-function inject(){ if(S.view!=='home') return; const h=app.querySelector('.hero'); if(!h||app.querySelector('#mf-dash')) return; h.insertAdjacentHTML('afterend',card()); }
+function inject(){ if(S.view!=='home') return; const h=app.querySelector('.hero'); if(!h||app.querySelector('#mf-dash')) return; app.querySelectorAll('.grid.g3').forEach(g=>g.remove()); h.insertAdjacentHTML('afterend',card()); }
 const _r3=render; render=function(){ _r3(); inject(); };
 
 app.addEventListener('click',e=>{ const b=e.target.closest('[data-dsh]'); if(!b) return; const a=b.dataset.dsh;
@@ -940,6 +942,35 @@ app.addEventListener('change',async e=>{ const x=e.target.closest('[data-qx]'); 
 const _r4=render; render=function(){ if(S.cf&&S.view!=='chat') close(false); _r4();
   if(S.view==='cfg'&&!app.querySelector('#mf-qx')){ const ex=exc(), g=app.querySelector('.grid');
     if(g) g.insertAdjacentHTML('beforeend',`<div class="card" id="mf-qx"><h2>Lançar rápido</h2><p class="mut sm">Marque as categorias que <b>não</b> devem aparecer nos atalhos.</p>${S.cfg.cats.map(c=>`<label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" style="width:auto" data-qx="${esc(c)}" ${ex.includes(norm(c))?'checked':''}> ${esc(c)}</label>`).join('')}</div>`); } };
+})();
+</script>
+<style id="mf-bar-style">
+#cb{margin-bottom:170px}
+#cbar{position:fixed;left:0;right:0;bottom:0;z-index:7;padding:6px 12px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 28%)}
+#cbar .chips{display:flex;flex-wrap:nowrap;overflow-x:auto;max-width:760px;margin:0 auto 8px!important;scrollbar-width:none}#cbar .chips button{flex:none}
+#cbar .in{max-width:760px;margin:0 auto;background:var(--card);border:1px solid var(--line);border-radius:26px;padding:10px 12px;box-shadow:0 8px 28px #0003}
+#cbar .in:focus-within{border-color:var(--acc)}
+#cbar #ci{display:block;width:100%;border:0;background:transparent;outline:0!important;border-radius:0;padding:4px 6px;min-height:26px;max-height:200px;font-size:16px}
+.cbtns{display:flex;align-items:center;justify-content:space-between;margin-top:4px}.cbtns .r{display:flex;gap:6px}
+.ib{width:38px;height:38px;border-radius:50%;padding:0;display:inline-flex;align-items:center;justify-content:center;background:transparent;border:0;color:var(--mut)}
+.ib:hover{background:color-mix(in srgb,var(--ink) 9%,transparent);color:var(--ink)}
+.ib.send{background:var(--acc);color:#fff}.ib.send:disabled{opacity:.4}.ib.rec{color:var(--bad)}
+@media(max-width:759px){#cbar{padding-left:8px;padding-right:8px}}
+</style>
+<script id="mf-bar">
+(function(){
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition; let rec=null;
+function place(){ const bar=$('#cbar'); if(!bar||S.view!=='chat') return; const vv=window.visualViewport, kb=vv?Math.max(0,innerHeight-vv.height-vv.offsetTop):0, nav=app.querySelector('nav');
+  bar.style.bottom=(kb>80?kb:(innerWidth<760&&nav?nav.offsetHeight:0))+'px'; }
+function mic(){ if(!SR) return; if(rec){ rec.stop(); return }
+  rec=new SR(); rec.lang='pt-BR'; rec.interimResults=false;
+  rec.onresult=e=>{ const i=$('#ci'); i.value=(i.value+' '+[...e.results].map(r=>r[0].transcript).join(' ')).trim(); i.dispatchEvent(new Event('input',{bubbles:true})) };
+  rec.onend=()=>{ rec=null; $('#mic')?.classList.remove('rec') }; rec.onerror=()=>{};
+  $('#mic').classList.add('rec'); rec.start(); }
+app.addEventListener('click',e=>{ if(e.target.closest('#mic')) mic() });
+app.addEventListener('keydown',e=>{ if(e.target.id==='ci'&&e.key==='Enter'&&!e.shiftKey&&innerWidth>=760){ e.preventDefault(); send() } });
+const _r5=render; render=function(){ _r5(); if(S.view==='chat'){ if(SR) $('#mic')?.removeAttribute('hidden'); place(); const i=$('#ci'); if(i){ i.style.height='auto'; i.style.height=Math.min(i.scrollHeight,160)+'px' } window.scrollTo(0,document.body.scrollHeight) } };
+addEventListener('resize',place); if(window.visualViewport){ visualViewport.addEventListener('resize',place); visualViewport.addEventListener('scroll',place) }
 })();
 </script>
 </body>
