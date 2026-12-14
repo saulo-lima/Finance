@@ -723,5 +723,110 @@ app.addEventListener('click',e=>{
 </script>
 <script>
 app.addEventListener('input',e=>{ if(e.target.id==='ci'){ const t=e.target; t.style.height='auto'; t.style.height=Math.min(t.scrollHeight,160)+'px'; } });
-</script></body>
+</script><script id="mf-patrimonio">
+/* ===== Módulo Patrimônio (aditivo): ativos, dívidas, patrimônio líquido, simulador, CSV, duplicados ===== */
+(function(){
+const P={assets:[],debts:[],snaps:[],ok:true,loaded:false,err:'',sim:{p:1000,m:300,r:1,y:10}};
+const num=v=>{const n=parseFloat(String(v).replace(/\./g,'').replace(',','.'));return isFinite(n)?n:NaN};
+const okv=n=>isFinite(n)&&n>=0&&n<1e12;
+const mkey=()=>dayStr(0).slice(0,7);
+const TYPES=['Investimento','Imóvel','Veículo','Conta','Outro'];
+const totA=()=>P.assets.reduce((a,x)=>a+ +x.current_value,0), totD=()=>P.debts.reduce((a,x)=>a+ +x.balance,0);
+
+async function loadPat(){
+  const [a,d,s]=await Promise.all([db.from('pat_assets').select('*').order('created_at'),db.from('pat_liabilities').select('*').order('created_at'),db.from('net_worth_snapshots').select('*').order('month')]);
+  const e=a.error||d.error||s.error; if(e){P.ok=false;P.err=e.message;return}
+  P.ok=true;P.assets=a.data;P.debts=d.data;P.snaps=s.data;
+}
+function nw(){ const c=calc(); const cash=c.total, bens=c.asset, ativos=totA(), pas=totD();
+  return {cash,bens,ativos,pas,net:Math.round((cash+bens+ativos-pas)*100)/100,assets:Math.round((cash+bens+ativos)*100)/100}; }
+async function snap(){ if(!P.ok||!S.uid) return; const n=nw(), month=mkey(), last=P.snaps.find(x=>x.month===month);
+  if(last&&+last.net===n.net) return;
+  const row={user_id:S.uid,month,assets:n.assets,liabilities:n.pas,net:n.net};
+  const {error}=await db.from('net_worth_snapshots').upsert(row,{onConflict:'user_id,month'});
+  if(!error){ P.snaps=[...P.snaps.filter(x=>x.month!==month),row].sort((a,b)=>a.month<b.month?-1:1) } }
+
+function dupes(){ const g={}; S.tx.forEach(t=>{ const k=[t.kind,t.date,(+t.amount).toFixed(2),(t.description||'').trim().toLowerCase()].join('|'); (g[k]=g[k]||[]).push(t) });
+  return Object.values(g).filter(a=>a.length>1); }
+
+function compound(){ const {p,m,r,y}=P.sim, i=r/100, n=Math.round(y*12), pts=[]; let v=p;
+  for(let k=0;k<=n;k++){ if(k>0) v=v*(1+i)+m; pts.push(v) }
+  const inv=p+m*n; return {fv:v,inv,gain:v-inv,pts}; }
+
+function line(vals){ if(vals.length<2) return '<p class="mut sm">Histórico aparece conforme você usa o app mês a mês.</p>';
+  const W=300,H=90,mx=Math.max(...vals),mn=Math.min(...vals),sp=(mx-mn)||1;
+  const pts=vals.map((v,i)=>(i/(vals.length-1)*W).toFixed(1)+','+(H-6-(v-mn)/sp*(H-12)).toFixed(1)).join(' ');
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;max-height:140px" role="img" aria-label="Evolução"><polyline points="${pts}" fill="none" stroke="var(--acc)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/></svg>`; }
+
+function pat(){
+  if(!P.loaded){ P.loaded=true; loadPat().then(async()=>{await snap();render()}); }
+  if(!P.ok){ shell(`<div class="card"><h2>Patrimônio</h2><div class="tip w">Tabelas ainda não criadas${P.err?': '+esc(P.err):''}.</div><p class="mut sm">Execute o arquivo <b>migracao_patrimonio.sql</b> no SQL Editor do Supabase e recarregue a página.</p></div>`); return }
+  const n=nw(), sim=compound(), dps=dupes();
+  const aRows=P.assets.map(x=>{ const gain=+x.current_value-+x.initial_value-+x.contributed, base=+x.initial_value+ +x.contributed, pc=base>0?gain/base*100:0;
+    return `<div class="row"><div style="flex:1;min-width:0"><b>${esc(x.name)}</b> <span class="mut sm">${esc(x.type)}</span><div class="sm mut">Aplicado ${brl(base)} · Rentab. <span style="color:var(${gain>=0?'--acc':'--bad'})">${brl(gain)} (${pc.toFixed(2).replace('.',',')}%)</span></div></div>
+    <div style="text-align:right"><b>${brl(+x.current_value)}</b><div style="display:flex;gap:6px;margin-top:4px;justify-content:flex-end"><button data-pat="ap" data-id="${x.id}">+ Aporte</button><button data-pat="up" data-id="${x.id}">Valor</button><button data-pat="da" data-id="${x.id}" style="color:var(--bad)" aria-label="Excluir">✕</button></div></div></div>`}).join('')||'<p class="mut sm">Nenhum ativo cadastrado.</p>';
+  const dRows=P.debts.map(x=>`<div class="row"><div style="flex:1"><b>${esc(x.name)}</b>${+x.monthly?`<div class="sm mut">Parcela ${brl(+x.monthly)}</div>`:''}</div><div style="text-align:right"><b style="color:var(--bad)">${brl(+x.balance)}</b><div style="display:flex;gap:6px;margin-top:4px;justify-content:flex-end"><button data-pat="pg" data-id="${x.id}">Pagar</button><button data-pat="dd" data-id="${x.id}" style="color:var(--bad)" aria-label="Excluir">✕</button></div></div></div>`).join('')||'<p class="mut sm">Nenhuma dívida cadastrada.</p>';
+  shell(`<div class="grid">
+  <div class="card"><h2>Patrimônio líquido</h2><div class="kpi"><b style="font-size:28px">${brl(n.net)}</b></div>
+   <p class="mut sm">= Saldo+cofrinho ${brl(n.cash)} + bens lançados ${brl(n.bens)} + ativos cadastrados ${brl(n.ativos)} − dívidas ${brl(n.pas)}</p>${line(P.snaps.map(s=>+s.net))}
+   <p class="mut sm">${P.snaps.length} registro(s) mensal(is) · dados reais dos seus lançamentos e cadastros.</p></div>
+  <div class="card"><h2>Ativos e investimentos</h2>${aRows}<button class="pri" data-pat="na" style="margin-top:10px">+ Novo ativo</button>
+   <p class="mut sm">Não lance de novo como saída um bem já cadastrado aqui. O cofrinho segue na aba própria.</p></div>
+  <div class="card"><h2>Dívidas e obrigações</h2>${dRows}<button class="pri" data-pat="nd" style="margin-top:10px">+ Nova dívida</button></div>
+  <div class="card"><h2>Simulador de juros compostos</h2><p class="mut sm">Estimativa, não é dado real.</p>
+   <div class="grid g2"><div><label>Valor inicial</label><input id="s-p" inputmode="decimal" value="${P.sim.p}"></div><div><label>Aporte mensal</label><input id="s-m" inputmode="decimal" value="${P.sim.m}"></div>
+   <div><label>Taxa ao mês (%)</label><input id="s-r" inputmode="decimal" value="${P.sim.r}"></div><div><label>Anos</label><input id="s-y" inputmode="numeric" value="${P.sim.y}"></div></div>
+   <button data-pat="sim" style="margin-top:8px">Calcular</button>
+   <div style="margin-top:10px"><b>${brl(sim.fv)}</b> ao final · investido ${brl(sim.inv)} · juros ${brl(sim.gain)}</div>
+   <p class="mut sm">Conta: VF = VF anterior × (1 + taxa) + aporte, repetido ${Math.round(P.sim.y*12)} meses.</p>${line(sim.pts)}</div>
+  <div class="card"><h2>Integridade e exportação</h2>
+   ${dps.length?`<div class="tip w">${dps.length} grupo(s) de lançamentos possivelmente duplicados.</div>${dps.slice(0,8).map(g=>`<div class="row"><span class="sm">${esc(g[0].date)} · ${esc(g[0].description||g[0].kind)} · ${brl(+g[0].amount)} ×${g.length}</span><button data-pat="dup" data-ids="${g.slice(1).map(t=>t.id).join(',')}">Remover ${g.length-1}</button></div>`).join('')}`:'<p class="mut sm">Nenhum lançamento duplicado encontrado.</p>'}
+   <button data-pat="csv" style="margin-top:10px">Exportar lançamentos (CSV)</button></div></div>`);
+}
+
+function openForm(kind){
+  const A=kind==='a';
+  dlg.innerHTML=`<h2>${A?'Novo ativo':'Nova dívida'}</h2><label>Nome</label><input id="pa-n" maxlength="60">
+  ${A?`<label>Tipo</label><select id="pa-t">${TYPES.map(t=>`<option>${t}</option>`).join('')}</select><label>Valor aplicado (R$)</label><input id="pa-i" inputmode="decimal"><label>Valor atual (R$)</label><input id="pa-c" inputmode="decimal">`
+  :`<label>Saldo devedor (R$)</label><input id="pa-b" inputmode="decimal"><label>Parcela mensal (R$, opcional)</label><input id="pa-m" inputmode="decimal">`}
+  <p id="pa-e" class="mut sm" style="color:var(--bad)"></p><div style="display:flex;gap:8px;margin-top:12px"><button id="pa-x" style="margin-left:auto">Cancelar</button><button id="pa-ok" class="pri">Salvar</button></div>`;
+  dlg.dataset.pa=kind; dlg.showModal();
+}
+async function saveForm(){
+  const kind=dlg.dataset.pa, name=$('#pa-n').value.trim(), err=m=>{$('#pa-e').textContent=m};
+  if(!name) return err('Informe o nome.');
+  if(kind==='a'){ const i=num($('#pa-i').value), c=num($('#pa-c').value); if(!okv(i)||!okv(c)) return err('Valores inválidos.');
+    const {data,error}=await db.from('pat_assets').insert({user_id:S.uid,name,type:$('#pa-t').value,initial_value:i,contributed:0,current_value:c}).select(); if(error) return err(error.message); P.assets.push(...data);
+  } else { const b=num($('#pa-b').value), m=$('#pa-m').value?num($('#pa-m').value):0; if(!okv(b)||!okv(m)) return err('Valores inválidos.');
+    const {data,error}=await db.from('pat_liabilities').insert({user_id:S.uid,name,balance:b,monthly:m}).select(); if(error) return err(error.message); P.debts.push(...data); }
+  dlg.close(); await snap(); render();
+}
+async function upd(tbl,list,id,patch){ const {error}=await db.from(tbl).update(patch).eq('id',id); if(error){alert(error.message);return false} Object.assign(list.find(x=>x.id===id),patch); return true }
+async function del(tbl,list,id,msg){ if(!confirm(msg)) return; const {error}=await db.from(tbl).delete().eq('id',id); if(error){alert(error.message);return} list.splice(list.findIndex(x=>x.id===id),1); }
+const ask=(m,d)=>{ const v=prompt(m,d||''); if(v===null) return NaN; const n=num(v); if(!okv(n)||n===0&&!d){alert('Valor inválido.');return NaN} return n };
+
+app.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-pat]'); if(!b) return; const a=b.dataset.pat, id=b.dataset.id;
+  if(a==='na') openForm('a'); else if(a==='nd') openForm('d');
+  else if(a==='ap'){ const x=P.assets.find(z=>z.id===id), v=ask('Valor do aporte (R$):'); if(v>0) await upd('pat_assets',P.assets,id,{contributed:+x.contributed+v,current_value:+x.current_value+v}) }
+  else if(a==='up'){ const x=P.assets.find(z=>z.id===id), v=ask('Novo valor atual (R$):',String(x.current_value).replace('.',',')); if(isFinite(v)) await upd('pat_assets',P.assets,id,{current_value:v}) }
+  else if(a==='pg'){ const x=P.debts.find(z=>z.id===id), v=ask('Valor pago (R$):'); if(v>0) await upd('pat_liabilities',P.debts,id,{balance:Math.max(0,+x.balance-v)}) }
+  else if(a==='da') await del('pat_assets',P.assets,id,'Excluir este ativo? Os lançamentos não são afetados.');
+  else if(a==='dd') await del('pat_liabilities',P.debts,id,'Excluir esta dívida?');
+  else if(a==='sim'){ const s={p:num($('#s-p').value),m:num($('#s-m').value),r:num($('#s-r').value),y:num($('#s-y').value)};
+    if(!okv(s.p)||!okv(s.m)||!okv(s.r)||s.r>100||!(s.y>=1&&s.y<=60)) return alert('Confira os valores (anos de 1 a 60).'); P.sim=s }
+  else if(a==='dup'){ const ids=b.dataset.ids.split(','); if(!confirm('Remover '+ids.length+' lançamento(s) duplicado(s)? Mantém o primeiro.')) return;
+    const {error}=await db.from('transactions').delete().in('id',ids); if(error) return alert(error.message); S.tx=S.tx.filter(t=>!ids.includes(t.id)); }
+  else if(a==='csv'){ const q=v=>'"'+String(v??'').replace(/"/g,'""').replace(/^([=+\-@])/,"'$1")+'"';
+    const csv='\uFEFFdata;tipo;descricao;categoria;valor;bem\n'+S.tx.map(t=>[t.date,t.kind,q(t.description),q(t.category),String(t.amount).replace('.',','),t.asset?'sim':'nao'].join(';')).join('\n');
+    dl('lancamentos-'+dayStr(0)+'.csv',csv,'text/csv;charset=utf-8'); return }
+  await snap(); render();
+});
+dlg.addEventListener('click',e=>{ if(e.target.id==='pa-x') dlg.close(); else if(e.target.id==='pa-ok') saveForm() });
+
+tabs.splice(5,0,['pat','💎','Patrimônio']);
+const _r2=render; render=function(){ S.view==='pat'?pat():_r2(); };
+})();
+</script>
+</body>
 </html>
